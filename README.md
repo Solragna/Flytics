@@ -25,7 +25,6 @@ On the first load the page pulls IBM Plex from Google Fonts. Without a network
 connection it falls back to the system sans and mono faces and still looks
 correct.
 
----
 
 ## What's included
 
@@ -57,11 +56,11 @@ A few worth pointing out:
 - **Turbofan cycle analysis** — full on-design station analysis with real
   component efficiencies, bypass and afterburner.
 
----
+
 
 ## How it is built
 
-```
+
 app.py                    Flask: routing, JSON API, CSV export
 aerocalc/
   core.py                 field descriptors, Result builder, registry, formatting
@@ -103,7 +102,6 @@ curl -s localhost:5000/api/compute/normal-shock \
 Inadmissible inputs return HTTP 400 with a message written for the reader —
 "Periapsis is 9000 km below the surface of Earth", not a stack trace.
 
----
 
 ## Where the methods come from
 
@@ -117,7 +115,6 @@ These are attribution pointers rather than transcriptions: the implementations
 were written from the standard theory, so no page or equation numbers are
 claimed.
 
----
 
 ## Accuracy
 
@@ -179,8 +176,6 @@ The atmosphere calculator distinguishes **geometric** from **geopotential**
 altitude. Entering 11 000 m as a geometric altitude returns 216.77 K, not the
 tabulated 216.65 K, because the standard's tables are indexed by geopotential
 altitude. Both are shown. This is correct physics rather than a discrepancy.
-
----
 
 ## Adding a calculator
 

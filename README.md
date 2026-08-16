@@ -4,7 +4,6 @@ A multi-discipline aerospace engineering calculator: **57 calculators across
 nine disciplines**, each one computed on a Python backend and returned to the
 browser with the charts and tables that put the answer in context.
 
----
 
 ## Running it
 
@@ -55,7 +54,6 @@ A few worth pointing out:
   your solution marked.
 - **Turbofan cycle analysis** — full on-design station analysis with real
   component efficiencies, bypass and afterburner.
-
 
 
 ## How it is built

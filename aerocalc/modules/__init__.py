@@ -1,11 +1,11 @@
 """Calculator modules.  Importing this package registers every calculator."""
 
 from .. import core
-from . import (aero, avionics, flightmech, fluids, gasdyn, propulsion, space,
-               structures, thermo)
+from . import (aero, avionics, flightmech, fluids, gasdyn, mathcalc, propulsion,
+               space, structures, thermo)
 
 _MODULES = [aero, gasdyn, fluids, thermo, propulsion, flightmech, structures,
-            space, avionics]
+            space, avionics, mathcalc]
 
 
 def load_all():

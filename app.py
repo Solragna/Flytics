@@ -113,6 +113,26 @@ def api_compute(calc_id: str):
     return jsonify(result)
 
 
+@app.post("/api/scientific/eval")
+def api_scientific_eval():
+    """Evaluate a scientific calculator expression or operation directly."""
+    payload = request.get_json(silent=True) or {}
+    spec = core.get("scientific-calculator")
+    if spec is None:
+        return jsonify({"error": "Scientific calculator not available."}), 500
+    try:
+        inputs = core.coerce_inputs(spec, payload)
+        with _RENDER_LOCK:
+            res_obj = spec["compute"](inputs)
+            core.ensure_steps(spec, inputs, res_obj)
+            result = res_obj.to_dict()
+        return jsonify(result)
+    except core.CalculationError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except Exception as exc:
+        return jsonify({"error": f"Evaluation error: {exc}"}), 500
+
+
 @app.post("/api/export/<calc_id>")
 def api_export(calc_id: str):
     """Download a result table as CSV at full working precision.

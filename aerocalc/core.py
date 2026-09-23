@@ -331,6 +331,7 @@ CATEGORY_ORDER = [
     "Structures & Composites",
     "Space & Satellites",
     "Avionics & Electronics",
+    "Mathematics & Scientific Computing",
 ]
 
 CATEGORY_BLURB = {
@@ -343,6 +344,7 @@ CATEGORY_BLURB = {
     "Structures & Composites": "Stress analysis, stability, laminates and fatigue.",
     "Space & Satellites": "Orbits, transfers, perturbations and mission budgets.",
     "Avionics & Electronics": "Links, radar, navigation, sampling and power budgets.",
+    "Mathematics & Scientific Computing": "Physical scientific calculator, matrices, linear systems, polynomials, sets, calculus.",
 }
 
 

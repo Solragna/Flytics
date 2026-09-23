@@ -956,3 +956,572 @@ a { color: var(--blue); }
   .figure, .panel { break-inside: avoid; box-shadow: none; }
   body { background: #fff; }
 }
+
+/* ==========================================================================
+   Physical Scientific Calculator (College Edition) Styling
+   ========================================================================== */
+
+.btn-scientific-modal-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .03em;
+  color: var(--teal);
+  background: var(--blue-soft);
+  border: 1px solid var(--rule-fine);
+  border-radius: 4px;
+  padding: 5px 11px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all .14s ease;
+  margin-left: 8px;
+}
+.btn-scientific-modal-toggle:hover {
+  background: var(--blue);
+  color: #fff;
+  border-color: var(--blue);
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(22, 73, 126, 0.2);
+}
+.btn-scientific-modal-toggle .calc-icon {
+  font-size: 13px;
+}
+
+/* Modal Overlay & Backdrop */
+.phys-calc-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .2s ease, visibility .2s ease;
+}
+.phys-calc-modal.is-open {
+  opacity: 1;
+  visibility: visible;
+}
+.phys-calc-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(16, 21, 25, 0.65);
+  backdrop-filter: blur(4px);
+}
+
+/* Calculator Chassis Body */
+.phys-calc-container {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 440px;
+  max-height: 94vh;
+  overflow-y: auto;
+  background: linear-gradient(165deg, #2a2f35 0%, #1e2227 60%, #171a1d 100%);
+  border: 2px solid #3d444d;
+  border-radius: 24px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.15);
+  padding: 18px 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: #e6edf3;
+  font-family: var(--sans);
+}
+
+/* Top Branding & Solar Cell */
+.phys-calc-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 4px;
+}
+.phys-calc-brand {
+  display: flex;
+  flex-direction: column;
+}
+.phys-calc-brand .brand-logo {
+  font-family: var(--cond);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  color: #fff;
+  text-transform: uppercase;
+}
+.phys-calc-brand .brand-model {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: #8b949e;
+  letter-spacing: .06em;
+}
+.phys-calc-brand .brand-model em {
+  color: var(--brass);
+  font-style: normal;
+  font-weight: 600;
+}
+.phys-calc-solar-cell {
+  width: 70px;
+  height: 22px;
+  background: linear-gradient(180deg, #1f110c 0%, #421808 100%);
+  border: 1px solid #5a2814;
+  border-radius: 3px;
+  box-shadow: inset 0 1px 3px rgba(0,0,0,0.8);
+  position: relative;
+}
+.phys-calc-solar-cell::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  background: repeating-linear-gradient(90deg, transparent, transparent 15px, rgba(255,255,255,0.08) 15px, rgba(255,255,255,0.08) 16px);
+}
+.phys-calc-close-btn {
+  background: #30363d;
+  color: #c9d1d9;
+  border: 1px solid #484f58;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: bold;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all .12s ease;
+}
+.phys-calc-close-btn:hover {
+  background: #f85149;
+  color: #fff;
+  border-color: #f85149;
+}
+
+/* Natural Textbook LCD Screen */
+.phys-calc-screen {
+  background: #cdd8c3;
+  color: #1a2417;
+  border: 3px solid #14181c;
+  border-radius: 8px;
+  padding: 8px 12px 10px;
+  box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 96px;
+  position: relative;
+}
+.screen-status-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  color: rgba(26, 36, 23, 0.35);
+  border-bottom: 1px solid rgba(26, 36, 23, 0.15);
+  padding-bottom: 2px;
+  user-select: none;
+}
+.screen-status-bar .st-indicator.active {
+  color: #1a2417;
+}
+.st-mode {
+  margin-left: auto;
+  color: #16497e !important;
+}
+.screen-expr-line {
+  position: relative;
+}
+.screen-expr-input {
+  width: 100%;
+  background: transparent;
+  border: none;
+  font-family: var(--mono);
+  font-size: 15px;
+  color: #131c12;
+  font-weight: 500;
+  outline: none;
+  padding: 0;
+  margin: 0;
+}
+.screen-expr-input::placeholder {
+  color: rgba(26, 36, 23, 0.4);
+}
+.screen-render-line {
+  font-size: 13px;
+  min-height: 20px;
+  color: #243521;
+}
+.screen-result-line {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-top: auto;
+  border-top: 1px dashed rgba(26, 36, 23, 0.2);
+  padding-top: 4px;
+}
+.result-sd-badge {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  background: rgba(26, 36, 23, 0.15);
+  color: #1a2417;
+  padding: 1px 6px;
+  border-radius: 3px;
+  cursor: pointer;
+  user-select: none;
+  transition: background .12s;
+}
+.result-sd-badge:hover {
+  background: rgba(26, 36, 23, 0.3);
+}
+.result-value {
+  font-family: var(--mono);
+  font-size: 19px;
+  font-weight: 700;
+  color: #10190f;
+  text-align: right;
+  word-break: break-all;
+}
+
+/* Mode Selector Bar */
+.phys-calc-mode-bar {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.btn-mode {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #8b949e;
+  background: #21262d;
+  border: 1px solid #30363d;
+  padding: 3px 7px;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all .12s ease;
+}
+.btn-mode:hover {
+  color: #c9d1d9;
+  border-color: #8b949e;
+}
+.btn-mode.active {
+  background: #1f6feb;
+  color: #fff;
+  border-color: #388bfd;
+}
+
+/* Specialized Panels */
+.special-panel {
+  background: #161b22;
+  border: 1px solid #30363d;
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.panel-section-title {
+  font-family: var(--mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: var(--teal);
+  font-weight: 600;
+}
+.matrix-grid-controls, .eqn-type-selector, .sets-buttons-grid, .table-calc-subtypes {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.matrix-inputs-row, .sets-inputs-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.matrix-input-box textarea, .set-input-group input, .calc-input-row input {
+  width: 100%;
+  font-family: var(--mono);
+  font-size: 12px;
+  background: #0d1117;
+  color: #c9d1d9;
+  border: 1px solid #30363d;
+  border-radius: 4px;
+  padding: 4px 6px;
+}
+.box-label {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: #8b949e;
+  display: block;
+  margin-bottom: 2px;
+}
+.btn-op-action, .btn-eqn-type, .btn-set-action, .btn-calc-sub, .btn-execute-special {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  background: #21262d;
+  color: #c9d1d9;
+  border: 1px solid #388bfd40;
+  border-radius: 4px;
+  padding: 4px 8px;
+  cursor: pointer;
+  transition: all .12s ease;
+}
+.btn-op-action:hover, .btn-set-action:hover, .btn-execute-special:hover {
+  background: #1f6feb;
+  color: #fff;
+}
+.btn-eqn-type.active, .btn-calc-sub.active {
+  background: #1f6feb;
+  color: #fff;
+}
+.eqn-poly-row, .linear-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+.eqn-poly-row input, .linear-row input {
+  width: 60px;
+  background: #0d1117;
+  color: #c9d1d9;
+  border: 1px solid #30363d;
+  border-radius: 4px;
+  padding: 3px 6px;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.base-readouts-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.base-badge {
+  background: #0d1117;
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px solid #30363d;
+  color: #8b949e;
+}
+.base-badge strong {
+  color: #58a6ff;
+}
+
+/* Keypad Hardware Grid */
+.phys-calc-keypad {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.keypad-row {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+.control-row {
+  grid-template-columns: 1fr 1fr 2fr 1fr 1fr;
+  align-items: center;
+}
+.calc-key {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 8px 0;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  transition: transform .06s ease, box-shadow .06s ease;
+}
+.calc-key:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
+}
+
+/* Key Color Themes */
+.key-shift {
+  background: #7a5e12;
+  color: #f7e089;
+  border-color: #9e7a17;
+  font-size: 10px;
+}
+.key-alpha {
+  background: #7a2336;
+  color: #fca5b7;
+  border-color: #9e2e45;
+  font-size: 10px;
+}
+.key-menu {
+  background: #2b353e;
+  color: #58a6ff;
+  border-color: #3b4754;
+  font-size: 10px;
+}
+.key-on {
+  background: #7a3014;
+  color: #ffb191;
+  border-color: #9e3d19;
+  font-size: 10px;
+}
+.key-fn {
+  background: #2b333d;
+  color: #e6edf3;
+  border-color: #384250;
+  font-size: 11px;
+}
+.key-fn:hover {
+  background: #36404c;
+}
+.key-num {
+  background: #424d5b;
+  color: #ffffff;
+  border-color: #536072;
+  font-size: 14px;
+  font-weight: 700;
+}
+.key-num:hover {
+  background: #4e5b6b;
+}
+.key-op {
+  background: #2b3540;
+  color: #79c0ff;
+  border-color: #3d4a59;
+  font-size: 14px;
+}
+.key-del {
+  background: #8b2824;
+  color: #fff;
+  border-color: #a8322e;
+}
+.key-ac {
+  background: #943419;
+  color: #fff;
+  border-color: #b54020;
+}
+.key-exe {
+  background: #1f6feb;
+  color: #fff;
+  border-color: #388bfd;
+  font-size: 16px;
+  font-weight: 700;
+}
+.key-exe:hover {
+  background: #388bfd;
+}
+
+/* D-Pad Cluster */
+.dpad-cluster {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  width: 60px;
+  height: 38px;
+  margin: 0 auto;
+  background: #181d22;
+  border-radius: 19px;
+  border: 1px solid #343d46;
+  padding: 2px;
+}
+.dpad-btn {
+  background: #29313a;
+  color: #8b949e;
+  border: none;
+  font-size: 8px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all .08s;
+}
+.dpad-btn:hover {
+  background: #3c4854;
+  color: #fff;
+}
+.dpad-up { border-radius: 16px 0 0 0; }
+.dpad-right { border-radius: 0 16px 0 0; }
+.dpad-left { border-radius: 0 0 0 16px; }
+.dpad-down { border-radius: 0 0 16px 0; }
+
+/* Step Tray */
+.phys-calc-step-tray {
+  background: #161b22;
+  border: 1px solid #30363d;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.tray-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  background: #21262d;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: #8b949e;
+}
+.tray-toggle-btn {
+  background: transparent;
+  border: none;
+  color: #58a6ff;
+  font-family: var(--mono);
+  font-size: 10px;
+  cursor: pointer;
+}
+.tray-body {
+  padding: 8px 10px;
+  max-height: 180px;
+  overflow-y: auto;
+  font-size: 11.5px;
+}
+.tray-placeholder {
+  color: #8b949e;
+  font-size: 10.5px;
+  margin: 0;
+}
+.tray-error {
+  color: #f85149;
+  font-family: var(--mono);
+  font-size: 11px;
+  margin: 0;
+}
+.tray-steps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tray-step-card {
+  border-left: 2px solid #1f6feb;
+  padding-left: 8px;
+}
+.tray-step-title {
+  font-weight: 600;
+  color: #58a6ff;
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.tray-step-math, .tray-step-sub, .tray-step-res {
+  margin: 2px 0;
+}
+.tray-step-exp {
+  color: #8b949e;
+  font-size: 10.5px;
+}

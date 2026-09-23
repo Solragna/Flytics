@@ -12,7 +12,7 @@ class TestStepsAPI(unittest.TestCase):
     def test_calcs_have_steps(self):
         from aerocalc import core
         calcs = [c['id'] for c in core.all_calculators()]
-        self.assertEqual(len(calcs), 57)
+        self.assertEqual(len(calcs), 58)
         for c in calcs:
             with self.subTest(calc=c):
                 res = self.client.post(f'/api/compute/{c}', json={})

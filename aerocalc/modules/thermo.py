@@ -125,6 +125,51 @@ def _process(inp):
     r.out("Specific work", W / m, "J/kg", symbol="w")
     r.out("Specific heat transfer", Q / m, "J/kg", symbol="q")
 
+    # College-level worked derivation steps
+    r.step(
+        title="Initial State Specific Volume",
+        formula=r"v_1 = \frac{R T_1}{p_1}",
+        substitution=rf"v_1 = \frac{{{R:.1f} \cdot {T1:.2f}}}{{{p1:.1f}}}",
+        result=rf"v_1 = {v1:.4g}\text{{ m}}^3\text{{/kg}}",
+        explanation="The ideal gas law establishes the initial specific volume of the working fluid.",
+        symbol="v_1"
+    )
+    r.step(
+        title="Final State Temperature & Pressure",
+        formula=r"T_2 = T_1 \left(\frac{v_1}{v_2}\right)^{n-1}, \quad p_2 = p_1 \left(\frac{v_1}{v_2}\right)^n",
+        substitution=rf"T_2 = {T1:.2f} \left(\frac{{{v1:.4g}}}{{{v2:.4g}}}\right)^{{{n-1:.3g}}}",
+        result=rf"T_2 = {T2:.2f}\text{{ K}}, \quad p_2 = {p2/1e3:.2f}\text{{ kPa}}",
+        explanation="The polytropic relation p v^n = const couples pressure, temperature, and specific volume across states.",
+        symbol="T_2"
+    )
+    work_formula = r"W = \frac{m R (T_1 - T_2)}{n - 1}" if n != 1.0 else r"W = m R T_1 \ln\left(\frac{v_2}{v_1}\right)"
+    work_sub = (rf"W = \frac{{{m:.3g} \cdot {R:.1f} \cdot ({T1:.2f} - {T2:.2f})}}{{{n:.3g} - 1}}"
+                if n != 1.0 else rf"W = {m:.3g} \cdot {R:.1f} \cdot {T1:.2f} \ln\left(\frac{{{v2:.4g}}}{{{v1:.4g}}}\right)")
+    r.step(
+        title="Boundary Work",
+        formula=work_formula,
+        substitution=work_sub,
+        result=rf"W = {W:.2f}\text{{ J}}",
+        explanation="Boundary work represents mechanical energy transferred across the system boundary.",
+        symbol="W"
+    )
+    r.step(
+        title="Internal Energy Change",
+        formula=r"\Delta U = m\,c_v\,(T_2 - T_1)",
+        substitution=rf"\Delta U = {m:.3g} \cdot {cv:.1f} \cdot ({T2:.2f} - {T1:.2f})",
+        result=rf"\Delta U = {du:.2f}\text{{ J}}",
+        explanation="For an ideal gas, internal energy change is solely determined by temperature change.",
+        symbol=r"\Delta U"
+    )
+    r.step(
+        title="Heat Transfer (First Law)",
+        formula=r"Q = \Delta U + W",
+        substitution=rf"Q = {du:.2f} + ({W:.2f})",
+        result=rf"Q = {Q:.2f}\text{{ J}}",
+        explanation="From the first law of thermodynamics, net heat input balances internal energy increase plus boundary work.",
+        symbol="Q"
+    )
+
     vs = linspace(min(v1, v2), max(v1, v2), 200)
     if kind == "isochoric":
         pv_x, pv_y = [v1, v1], [p1, p2]
@@ -280,6 +325,42 @@ def _brayton(inp):
             r.out("Specific fuel consumption", f * mdot / (w_net * mdot / 1000) * 3.6e6,
                   "g/(kW\u00b7h)", symbol="SFC")
 
+    r.step(
+        title="Compressor Exit Temperature (T₂)",
+        formula=r"T_{2s} = T_1 r_p^{\frac{\gamma-1}{\gamma}}, \quad T_2 = T_1 + \frac{T_{2s} - T_1}{\eta_c}",
+        substitution=rf"T_{{2s}} = {T1:g}\text{{ K}} \times ({rp:g})^{{{(g-1)/g:.4f}}} = {T2s:.1f}\text{{ K}}, \quad T_2 = {T1:g} + \frac{{{T2s:.1f} - {T1:g}}}{{{eta_c:g}}} = {T2:.1f}\text{{ K}}",
+        result=f"T_2 = {T2:.1f} K",
+        explanation=f"Gas compression across pressure ratio rp = {rp:g} with isentropic efficiency η_c = {eta_c*100:g}%."
+    )
+    r.step(
+        title="Turbine Exit Temperature (T₄)",
+        formula=r"T_{4s} = T_3 \left(\frac{1}{r_p}\right)^{\frac{\gamma-1}{\gamma}}, \quad T_4 = T_3 - \eta_t (T_3 - T_{4s})",
+        substitution=rf"T_{{4s}} = {T3:g}\text{{ K}} \times \left(\frac{{1}}{{{rp:g}}}\right)^{{{(g-1)/g:.4f}}} = {T4s:.1f}\text{{ K}}, \quad T_4 = {T3:g} - {eta_t:g}({T3:g} - {T4s:.1f}) = {T4:.1f}\text{{ K}}",
+        result=f"T_4 = {T4:.1f} K",
+        explanation=f"Expansion across the turbine rotor down from turbine inlet temperature T_3 = {T3:g} K with isentropic efficiency η_t = {eta_t*100:g}%."
+    )
+    r.step(
+        title="Specific Work of Components",
+        formula=r"w_c = c_p (T_2 - T_1), \quad w_t = c_p (T_3 - T_4)",
+        substitution=rf"w_c = {cp:.1f} \times ({T2:.1f} - {T1:g}) = {w_c/1000:.2f}\text{{ kJ/kg}}, \quad w_t = {cp:.1f} \times ({T3:g} - {T4:.1f}) = {w_t/1000:.2f}\text{{ kJ/kg}}",
+        result=f"w_c = {w_c/1000:.2f} kJ/kg, \ w_t = {w_t/1000:.2f} kJ/kg",
+        explanation="Shaft work per unit mass flow rate in compressor and turbine."
+    )
+    r.step(
+        title="Net Work and Back Work Ratio (BWR)",
+        formula=r"w_{\text{net}} = w_t - w_c, \quad \text{BWR} = \frac{w_c}{w_t}",
+        substitution=rf"w_{{\text{{net}}}} = {w_t/1000:.2f} - {w_c/1000:.2f} = {w_net/1000:.2f}\text{{ kJ/kg}}, \quad \text{{BWR}} = \frac{{{w_c/1000:.2f}}}{{{w_t/1000:.2f}}} = {bwr:.3f}",
+        result=f"w_{{net}} = {w_net/1000:.2f} kJ/kg, \ BWR = {bwr*100:.1f}%",
+        explanation=f"The compressor consumes {bwr*100:.1f}% of all gross power produced by the turbine, leaving the remainder as net shaft work."
+    )
+    r.step(
+        title="Heat Added and Thermal Efficiency",
+        formula=r"q_{\text{in}} = c_p (T_3 - T_{2r}), \quad \eta_{\text{th}} = \frac{w_{\text{net}}}{q_{\text{in}}}",
+        substitution=rf"q_{{\text{{in}}}} = {cp:.1f} \times ({T3:g} - {T2r:.1f}) = {q_in/1000:.2f}\text{{ kJ/kg}}, \quad \eta_{{\text{{th}}}} = \frac{{{w_net/1000:.2f}}}{{{q_in/1000:.2f}}} = {eta:.4f}",
+        result=f"η_th = {eta*100:.2f}% (Ideal: {(1 - rp**-e)*100:.2f}%)",
+        explanation=f"First-law thermal efficiency of the gas turbine cycle. For ideal cold air-standard Brayton, η = 1 - rp^-(γ-1)/γ = {(1 - rp**-e)*100:.2f}%."
+    )
+
     rps = linspace(1.05, max(50.0, rp * 1.4), 300)
 
     def cycle_eff(x, regen):
@@ -423,6 +504,51 @@ def _piston_cycle(inp):
         r.out("Cut-off ratio", cutoff, symbol="r_c")
     r.out("Otto efficiency at the same compression ratio", (1 - rc ** (1 - g)) * 100, "%",
           note="the ceiling for any cycle at this compression ratio")
+
+    # College-level worked derivation steps
+    r.step(
+        title="Isentropic Compression (State 2)",
+        formula=r"T_2 = T_1 \cdot r_c^{\gamma - 1}, \quad p_2 = p_1 \cdot r_c^\gamma",
+        substitution=rf"T_2 = {T1:.2f} \cdot {rc:.2g}^{{{g-1:.3g}}}, \quad p_2 = {p1/1e3:.2f} \cdot {rc:.2g}^{{{g:.3g}}}",
+        result=rf"T_2 = {T2:.2f}\text{{ K}}, \quad p_2 = {p2/1e3:.2f}\text{{ kPa}}",
+        explanation="Isentropic compression across the cylinder compression ratio raises the gas pressure and temperature.",
+        symbol="T_2"
+    )
+    comb_form = (r"T_3 = T_2 + \frac{q_{\text{in}}}{c_v}, \quad p_3 = p_2 \frac{T_3}{T_2}"
+                 if kind == "otto" else r"T_3 = T_2 + \frac{q_{\text{in}}}{c_p}, \quad p_3 = p_2")
+    comb_sub = rf"T_3 = {T2:.2f} + \frac{{{q_in:.2g}}}{{{cv if kind == 'otto' else cp:.1f}}}"
+    r.step(
+        title="Combustion & Peak State (State 3)",
+        formula=comb_form,
+        substitution=comb_sub,
+        result=rf"T_3 = {T3:.2f}\text{{ K}}, \quad p_3 = {p3/1e3:.2f}\text{{ kPa}}",
+        explanation="Heat addition from fuel combustion drives the working fluid to the peak cycle temperature and pressure.",
+        symbol="T_3"
+    )
+    r.step(
+        title="Net Specific Work",
+        formula=r"w_{\text{net}} = q_{\text{in}} - q_{\text{out}} = q_{\text{in}} - c_v(T_4 - T_1)",
+        substitution=rf"w_{{\text{{net}}}} = {q_in/1e3:.2f} - {cv:.1f} \cdot ({T4:.2f} - {T1:.2f}) / 1000",
+        result=rf"w_{{\text{{net}}}} = {w_net/1e3:.2f}\text{{ kJ/kg}}",
+        explanation="Net specific work produced over the complete closed thermodynamic cycle.",
+        symbol=r"w_{\text{net}}"
+    )
+    r.step(
+        title="Thermal Efficiency",
+        formula=r"\eta_{\text{th}} = \frac{w_{\text{net}}}{q_{\text{in}}} \times 100\%",
+        substitution=rf"\eta_{{\text{{th}}}} = \frac{{{w_net:.2f}}}{{{q_in:.2f}}} \times 100\%",
+        result=rf"\eta_{{\text{{th}}}} = {eta * 100:.2f}\%",
+        explanation="The fraction of heat input successfully converted to mechanical shaft work.",
+        symbol=r"\eta_{\text{th}}"
+    )
+    r.step(
+        title="Mean Effective Pressure (MEP)",
+        formula=r"\text{MEP} = \frac{w_{\text{net}}}{v_1 - v_2}",
+        substitution=rf"\text{{MEP}} = \frac{{{w_net:.2f}}}{{{v1:.4g} - {v2:.4g}}}",
+        result=rf"\text{{MEP}} = {mep/1e5:.3f}\text{{ bar}}",
+        explanation="The equivalent constant pressure acting over the piston displacement volume that produces the same work.",
+        symbol=r"\text{MEP}"
+    )
 
     r.group("State points")
     r.out("T\u2081 \u2014 start of compression", T1, "K")

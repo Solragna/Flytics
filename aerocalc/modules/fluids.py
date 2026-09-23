@@ -117,6 +117,42 @@ def _pipe_flow(inp):
     r.out("Pumping power required", dp * Q, "W", symbol="P",
           note="ideal, at 100 % pump efficiency")
 
+    r.step(
+        title="Pipe Cross-Sectional Area and Flow Velocity",
+        formula=r"A = \frac{\pi D^2}{4}, \quad V = \frac{Q}{A}",
+        substitution=rf"A = \frac{{\pi ({D:g}\text{{ m}})^2}}{{4}} = {A:.5e}\text{{ m}}^2, \quad V = {V:.4f}\text{{ m/s}}",
+        result=f"A = {A:.5e} m², \ V = {V:.3f} m/s",
+        explanation=f"Mean bulk velocity in a pipe of diameter D = {D*1000:g} mm for volumetric flow rate Q = {Q:.4e} m³/s ({Q*3600:.2f} m³/h)."
+    )
+    r.step(
+        title="Pipe Reynolds Number",
+        formula=r"Re = \frac{\rho V D}{\mu}",
+        substitution=rf"Re = \frac{{{rho:g}\text{{ kg/m}}^3 \times {V:.4f}\text{{ m/s}} \times {D:g}\text{{ m}}}}{{{mu:.4e}\text{{ Pa}}\cdot\text{{s}}}}",
+        result=f"Re = {Re:.3e} \quad ({'Laminar: Re < 2300' if Re < 2300 else 'Turbulent: Re ≥ 4000'})",
+        explanation=f"Ratio of inertial forces to viscous forces in {fluid_label}. Determines transition between laminar poiseuille flow and turbulent eddy mixing."
+    )
+    r.step(
+        title="Darcy Friction Factor (Colebrook-White)",
+        formula=r"\frac{1}{\sqrt{f}} = -2.0 \log_{10}\left(\frac{\epsilon/D}{3.7} + \frac{2.51}{Re\sqrt{f}}\right) \quad \left(\text{or } f = \frac{64}{Re} \text{ if laminar}\right)",
+        substitution=rf"\text{{Relative roughness }} \frac{{\epsilon}}{{D}} = \frac{{{eps:.2e}}}{{{D:g}}} = {rel:.4e} \implies f = {f:.5f}",
+        result=f"f = {f:.5f}",
+        explanation="Iteratively solved implicit Colebrook equation representing empirical Moody chart friction data across smooth, transitional, and fully rough pipe flow."
+    )
+    r.step(
+        title="Darcy-Weisbach Head Loss & Pressure Drop",
+        formula=r"h_f = f \frac{L}{D} \frac{V^2}{2g}, \quad \Delta p = \rho g h_f",
+        substitution=rf"h_f = {f:.5f} \times \frac{{{L:g}}}{{{D:g}}} \times \frac{{({V:.4f})^2}}{{2 \times {G0:g}}} = {hf:.4f}\text{{ m}}, \quad \Delta p = {rho:g} \times {G0:g} \times {hf:.4f}",
+        result=f"h_f = {hf:.3f} m, \ \Delta p = {dp:.1f} Pa ({dp/1e5:.3f} bar)",
+        explanation=f"Total major friction head loss and pressure drop along pipe length L = {L:g} m."
+    )
+    r.step(
+        title="Ideal Pumping Power",
+        formula=r"P = \Delta p \cdot Q = \rho g h_f Q",
+        substitution=rf"P = {dp:.1f}\text{{ Pa}} \times {Q:.5e}\text{{ m}}^3/\text{{s}}",
+        result=f"{dp * Q:.2f} W ({dp * Q / 1000:.3f} kW)",
+        explanation="Theoretical hydrodynamic work required to overcome friction at 100% pump efficiency (brake power = P / η_pump)."
+    )
+
     res = logspace(600, 1e8, 400)
     series = []
     for rr in (0.0, 1e-5, 1e-4, 1e-3, 5e-3, 2e-2):

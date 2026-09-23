@@ -122,6 +122,7 @@ class Result:
         self.plots: list[dict] = []
         self.tables: list[dict] = []
         self.notes: list[str] = []
+        self.steps: list[dict] = []
         self._current: dict | None = None
 
     # -- outputs ----------------------------------------------------------
@@ -170,13 +171,126 @@ class Result:
         self.notes.append(message)
         return self
 
+    def step(self, title: str, formula: str, substitution: str = "",
+             result: str = "", explanation: str = "", symbol: str = "") -> "Result":
+        """Record an educational calculation step for college students.
+
+        - title: Name of the step / quantity being solved
+        - formula: Symbolic equation or LaTeX expression
+        - substitution: Equation with numerical values and units plugged in
+        - result: Computed answer with unit
+        - explanation: Intuitive physical meaning and context
+        - symbol: Primary variable symbol being calculated (e.g., 'c_l', 'T_2', 'h_f')
+        """
+        # If symbol is not passed explicitly, attempt to extract LHS of formula
+        if not symbol and "=" in formula:
+            candidate = formula.split("=")[0].strip()
+            if len(candidate) < 35 and not candidate.startswith(r"\text"):
+                symbol = candidate
+
+        self.steps.append({
+            "title": title,
+            "formula": formula,
+            "substitution": substitution,
+            "result": result,
+            "explanation": explanation,
+            "symbol": symbol,
+        })
+        return self
+
     def to_dict(self) -> dict:
         return {
             "groups": self.groups,
             "plots": self.plots,
             "tables": self.tables,
             "notes": self.notes,
+            "steps": self.steps,
         }
+
+
+def _clean_tex_unit(u: str) -> str:
+    """Format a unit safely for LaTeX math mode."""
+    if not u:
+        return ""
+    clean = u.replace("%", r"\%").replace("·", r" \cdot ")
+    return rf"\text{{ {clean} }}"
+
+
+def _clean_tex_symbol(sym: str, label: str) -> str:
+    """Ensure symbol is valid LaTeX math mode text without syntax errors."""
+    if not sym:
+        return rf"\text{{{label}}}"
+    s = sym
+    # Standard greek mappings if unescaped
+    for g_char, g_tex in [
+        ("η", r"\eta"), ("γ", r"\gamma"), ("α", r"\alpha"), ("β", r"\beta"),
+        ("θ", r"\theta"), ("δ", r"\delta"), ("μ", r"\mu"), ("ν", r"\nu"),
+        ("ρ", r"\rho"), ("σ", r"\sigma"), ("τ", r"\tau"), ("ω", r"\omega"),
+        ("λ", r"\lambda"), ("π", r"\pi"), ("ε", r"\varepsilon"), ("Δ", r"\Delta"),
+        ("Ω", r"\Omega")
+    ]:
+        s = s.replace(g_char, g_tex)
+
+    # Protect unbraced multi-letter subscripts like \eta_th -> \eta_{\text{th}}
+    if "_" in s and "{" not in s:
+        parts = s.split("_", 1)
+        base = parts[0]
+        sub = parts[1]
+        s = rf"{base}_{{\text{{{sub}}}}}"
+    return s
+
+
+def ensure_steps(spec: dict, inputs: dict, result: Result) -> Result:
+    """Ensure that the result contains educational calculation steps.
+
+    If the calculator has already populated custom steps, this is a no-op.
+    Otherwise, it synthesizes ONLY the necessary, order-wise primary calculations
+    (up to 4-5 essential steps) from the highlighted engineering readouts.
+    """
+    if result.steps:
+        return result
+
+    # Extract primary highlighted rows across all groups (in order)
+    primary_rows = []
+    for g in result.groups:
+        for r in g.get("rows", []):
+            if r.get("highlight"):
+                primary_rows.append((g.get("title", ""), r))
+
+    # Fallback to first row of each group if none highlighted
+    if not primary_rows:
+        for g in result.groups:
+            rows = g.get("rows", [])
+            if rows:
+                primary_rows.append((g.get("title", ""), rows[0]))
+            if len(primary_rows) >= 5:
+                break
+
+    # Strictly limit to the 4-5 most essential steps
+    selected = primary_rows[:5]
+
+    for g_title, r in selected:
+        label = r.get("label", "Value")
+        sym_raw = r.get("symbol", "")
+        sym_tex = _clean_tex_symbol(sym_raw, label)
+        unit_str = _clean_tex_unit(r.get("unit", ""))
+        disp = r.get("display", "")
+        clean_disp = disp.replace("%", r"\%").replace("·", r" \cdot ")
+
+        title = label
+        exp = r.get("note") or f"Governing {spec.get('category', 'engineering')} formulation for {label}."
+
+        result.step(
+            title=title,
+            formula=rf"{sym_tex}",
+            substitution=rf"{sym_tex} = {clean_disp}{unit_str}",
+            result=rf"{sym_tex} = {clean_disp}{unit_str}",
+            explanation=exp,
+            symbol=sym_raw or sym_tex
+        )
+
+    return result
+
 
 
 def _jsonable(v):

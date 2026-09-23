@@ -139,6 +139,7 @@
         if (active && !isMobile()) {
           active.scrollIntoView({ block: "nearest" });
         }
+        compute();
       })
       .catch(function (err) { showError(err.message); });
   }
@@ -306,6 +307,10 @@
     if (state.spec) buildForm(state.spec);
     els.results.innerHTML = "";
     els.results.appendChild(placeholder());
+    if (state.spec) {
+      buildForm(state.spec);
+      compute();
+    }
   });
 
   function compute() {
@@ -396,6 +401,11 @@
       frag.appendChild(renderFigure(p, i + 1));
     });
 
+    var steps = (data.steps && data.steps.length) ? data.steps : buildFallbackSteps(data);
+    if (steps && steps.length) {
+      frag.appendChild(renderSteps(steps));
+    }
+
     var refs = (data.calculator && data.calculator.references) || [];
     if (refs.length) {
       var r = el("div", "references");
@@ -406,6 +416,231 @@
 
     els.results.innerHTML = "";
     els.results.appendChild(frag);
+    typesetMath(els.results);
+  }
+
+  function typesetMath(root) {
+    if (!root) return;
+    function doRender() {
+      if (window.renderMathInElement) {
+        try {
+          window.renderMathInElement(root, {
+            delimiters: [
+              { left: "$$", right: "$$", display: true },
+              { left: "\\[", right: "\\]", display: true },
+              { left: "$", right: "$", display: false },
+              { left: "\\(", right: "\\)", display: false }
+            ],
+            throwOnError: false
+          });
+        } catch (e) {
+          console.warn("KaTeX error:", e);
+        }
+      }
+    }
+    if (window.renderMathInElement) {
+      doRender();
+    } else {
+      setTimeout(doRender, 200);
+      setTimeout(doRender, 800);
+    }
+  }
+
+  function sanitizeTex(str) {
+    if (!str) return "";
+    var s = String(str);
+    s = s.replace(/·/g, " \\cdot ");
+    s = s.replace(/\\cdot([a-zA-Z])/g, "\\cdot $1");
+    s = s.replace(/(^|[^\\])%/g, "$1\\%");
+    s = s.replace(/([a-zA-Z\\]+)_([a-zA-Z0-9]{2,})(?![{a-zA-Z0-9])/g, function (m, p1, p2) {
+      if (p1.indexOf("{") === -1) {
+        return p1 + "_{\\text{" + p2 + "}}";
+      }
+      return m;
+    });
+    return s;
+  }
+
+  function renderSteps(steps) {
+    var sec = el("section", "calc-steps-section");
+
+    var head = el("div", "calc-steps-head");
+    var left = el("div", "calc-steps-head-left");
+    left.appendChild(el("div", "calc-steps-eyebrow", "Worked Engineering Solution"));
+    left.appendChild(el("h2", null, "Step-by-Step Calculations & Governing Equations"));
+    left.appendChild(el("p", "calc-steps-intro",
+      "College-level worked derivation showing the underlying equations, unit-consistent numerical substitutions, and physical interpretations."));
+    head.appendChild(left);
+
+    var actions = el("div", "calc-steps-actions");
+
+    var collapseAllBtn = el("button", "btn-steps-toggle", "Collapse All Steps");
+    collapseAllBtn.type = "button";
+    collapseAllBtn.title = "Collapse all individual steps";
+
+    var toggleSecBtn = el("button", "btn-steps-toggle btn-steps-secondary", "Hide Section");
+    toggleSecBtn.type = "button";
+    toggleSecBtn.title = "Hide / Show the entire steps section";
+
+    actions.appendChild(collapseAllBtn);
+    actions.appendChild(toggleSecBtn);
+    head.appendChild(actions);
+    sec.appendChild(head);
+
+    var list = el("div", "calc-steps-list");
+    steps.forEach(function (st, idx) {
+      var card = el("div", "calc-step-card");
+
+      var cardTop = el("div", "calc-step-top");
+      cardTop.style.cursor = "pointer";
+      cardTop.title = "Click to collapse / expand this step";
+      var numStr = (idx + 1 < 10 ? "0" : "") + (idx + 1);
+      cardTop.appendChild(el("span", "calc-step-badge", "STEP " + numStr));
+
+      var titleWrap = el("div", "calc-step-title-wrap");
+      var titleEl = el("h3", "calc-step-title", st.title);
+      titleWrap.appendChild(titleEl);
+
+      // Symbol badge beside the title showing what this step calculates
+      var stepSymbol = st.symbol || "";
+      if (!stepSymbol && st.formula && st.formula.indexOf("=") > -1) {
+        var candidate = st.formula.split("=")[0].trim();
+        if (candidate.length < 35 && candidate.indexOf("\\text{Method") === -1) {
+          stepSymbol = candidate;
+        }
+      }
+      if (stepSymbol) {
+        var cleanSym = sanitizeTex(stepSymbol);
+        var symBadge = el("span", "calc-step-symbol-badge");
+        symBadge.appendChild(document.createTextNode("\\([\\ " + cleanSym + "\\ ]\\)"));
+        titleWrap.appendChild(symBadge);
+      }
+      cardTop.appendChild(titleWrap);
+
+      var cardToggle = el("span", "calc-step-toggle-indicator", "−");
+      cardTop.appendChild(cardToggle);
+      card.appendChild(cardTop);
+
+      var cardBody = el("div", "calc-step-body");
+
+      if (st.formula) {
+        var rowF = el("div", "calc-step-row");
+        rowF.appendChild(el("div", "calc-step-label", "Governing Equation"));
+        var boxF = el("div", "calc-step-box calc-step-formula");
+        boxF.appendChild(document.createTextNode("\\[" + sanitizeTex(st.formula) + "\\]"));
+        rowF.appendChild(boxF);
+        cardBody.appendChild(rowF);
+      }
+
+      if (st.substitution) {
+        var rowS = el("div", "calc-step-row");
+        rowS.appendChild(el("div", "calc-step-label", "Substitution with Given Values"));
+        var boxS = el("div", "calc-step-box calc-step-sub");
+        boxS.appendChild(document.createTextNode("\\[" + sanitizeTex(st.substitution) + "\\]"));
+        rowS.appendChild(boxS);
+        cardBody.appendChild(rowS);
+      }
+
+      if (st.result) {
+        var rowR = el("div", "calc-step-row");
+        rowR.appendChild(el("div", "calc-step-label", "Evaluated Result"));
+        var boxR = el("div", "calc-step-box calc-step-result");
+        boxR.appendChild(document.createTextNode("\\[" + sanitizeTex(st.result) + "\\]"));
+        rowR.appendChild(boxR);
+        cardBody.appendChild(rowR);
+      }
+
+      if (st.explanation) {
+        var exp = el("div", "calc-step-explanation");
+        exp.appendChild(el("div", "calc-step-exp-tag", "Engineering Concept & Context"));
+        var p = el("p", null, st.explanation);
+        exp.appendChild(p);
+        cardBody.appendChild(exp);
+      }
+
+      cardTop.addEventListener("click", function () {
+        var isClosed = cardBody.classList.toggle("is-collapsed");
+        cardBody.style.display = isClosed ? "none" : "flex";
+        cardToggle.textContent = isClosed ? "+" : "−";
+      });
+
+      card.appendChild(cardBody);
+      list.appendChild(card);
+    });
+
+    sec.appendChild(list);
+
+    var allCollapsed = false;
+    collapseAllBtn.addEventListener("click", function () {
+      allCollapsed = !allCollapsed;
+      collapseAllBtn.textContent = allCollapsed ? "Expand All Steps" : "Collapse All Steps";
+      Array.prototype.forEach.call(list.querySelectorAll(".calc-step-card"), function (card) {
+        var body = card.querySelector(".calc-step-body");
+        var indicator = card.querySelector(".calc-step-toggle-indicator");
+        if (body) {
+          body.classList.toggle("is-collapsed", allCollapsed);
+          body.style.display = allCollapsed ? "none" : "flex";
+        }
+        if (indicator) {
+          indicator.textContent = allCollapsed ? "+" : "−";
+        }
+      });
+    });
+
+    toggleSecBtn.addEventListener("click", function () {
+      var isSecCollapsed = sec.classList.toggle("collapsed");
+      list.hidden = isSecCollapsed;
+      list.style.display = isSecCollapsed ? "none" : "flex";
+      toggleSecBtn.textContent = isSecCollapsed ? "Show Section" : "Hide Section";
+    });
+
+    return sec;
+  }
+
+  function buildFallbackSteps(data) {
+    var steps = [];
+    var calc = data.calculator || {};
+
+    // Filter only necessary, order-wise primary calculated readouts (highlighted rows first)
+    var selectedRows = [];
+    (data.groups || []).forEach(function (g) {
+      (g.rows || []).forEach(function (r) {
+        if (r.highlight) {
+          selectedRows.push({ group: g, row: r });
+        }
+      });
+    });
+
+    // If none highlighted, take at most 1 primary row per group up to 4
+    if (!selectedRows.length) {
+      (data.groups || []).forEach(function (g) {
+        var rows = g.rows || [];
+        if (rows.length && selectedRows.length < 4) {
+          selectedRows.push({ group: g, row: rows[0] });
+        }
+      });
+    }
+
+    // Limit strictly to 4-5 essential calculation steps
+    selectedRows.slice(0, 5).forEach(function (item) {
+      var r = item.row;
+      var sym = r.symbol || ("\\text{" + r.label + "}");
+      var unitStr = r.unit ? ("\\text{ " + sanitizeTex(r.unit) + "}") : "";
+      var dispStr = sanitizeTex(r.display);
+      var sub = sym + " = " + dispStr + " " + unitStr;
+      var exp = r.note || ("Computed value for " + r.label + " based on governing aerospace engineering formulations.");
+
+      steps.push({
+        title: r.label,
+        symbol: r.symbol || sym,
+        formula: sym,
+        substitution: sub,
+        result: sym + " = " + dispStr + " " + unitStr,
+        explanation: exp
+      });
+    });
+
+    return steps;
   }
 
   function renderGroup(g) {

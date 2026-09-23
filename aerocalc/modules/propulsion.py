@@ -140,6 +140,54 @@ def _turbofan(inp):
     r.out("Propulsive efficiency", eta_p * 100, "%", symbol="\u03b7_p")
     r.out("Overall efficiency", eta_o * 100, "%", symbol="\u03b7_o")
 
+    # College-level worked derivation steps
+    r.step(
+        title="Flight Speed & Ram Recovery",
+        formula=r"V_0 = M_0 \sqrt{\gamma_c R_c T_0}, \quad \tau_r = 1 + \frac{\gamma_c - 1}{2} M_0^2",
+        substitution=rf"V_0 = {M0:.3g} \sqrt{{{gc:.2f} \cdot {Rc:.1f} \cdot {T0:.2f}}}, \quad \tau_r = 1 + \frac{{{gc:.2f} - 1}}{{2}}({M0:.3g})^2",
+        result=rf"V_0 = {V0:.2f}\text{{ m/s}}, \quad \tau_r = {tau_r:.4f}",
+        explanation="Freestream flight velocity and dynamic temperature recovery established by flight Mach number.",
+        symbol="V_0"
+    )
+    r.step(
+        title="Burner Fuel-Air Ratio",
+        formula=r"f = \frac{\tau_\lambda - \tau_r \tau_c}{h_{PR}\eta_b / (c_{pc} T_0) - \tau_\lambda}",
+        substitution=rf"f = \frac{{{tau_lambda:.4f} - {tau_r:.4f} \cdot {tau_c:.4f}}}{{{hPR:.2g} \cdot {inp['eta_b']:.2g} / ({cpc:.1f} \cdot {T0:.2f}) - {tau_lambda:.4f}}}",
+        result=rf"f = {f:.5f}",
+        explanation="Energy balance in the primary combustor yields the fuel-air ratio needed to attain turbine inlet temperature.",
+        symbol="f"
+    )
+    jet_form = (r"V_9 = M_9 \sqrt{\gamma_t R_t T_9}" if alpha == 0
+                else r"V_9 = M_9 \sqrt{\gamma_t R_t T_9}, \quad V_{19} = M_{19} \sqrt{\gamma_c R_c T_{19}}")
+    jet_sub = (rf"V_9 = {M9:.3f} \sqrt{{{gt:.2f} \cdot {Rt:.1f} \cdot {T9:.2f}}}" if alpha == 0
+               else rf"V_9 = {M9:.3f} \sqrt{{{gt:.2f} \cdot {Rt:.1f} \cdot {T9:.2f}}}, \quad V_{{19}} = {M19:.3f} \sqrt{{{gc:.2f} \cdot {Rc:.1f} \cdot {T19:.2f}}}")
+    jet_res = (rf"V_9 = {V9:.2f}\text{{ m/s}}" if alpha == 0
+               else rf"V_9 = {V9:.2f}\text{{ m/s}}, \quad V_{{19}} = {V19:.2f}\text{{ m/s}}")
+    r.step(
+        title="Exhaust Nozzle Jet Velocities",
+        formula=jet_form,
+        substitution=jet_sub,
+        result=jet_res,
+        explanation="Isentropic expansion through core and fan nozzles accelerates gas to generate thrust momentum.",
+        symbol="V_9"
+    )
+    r.step(
+        title="Specific Thrust",
+        formula=r"\frac{F}{\dot{m}_0} = \frac{(1+f)V_9 - V_0}{1+\alpha} + \frac{\alpha(V_{19} - V_0)}{1+\alpha}",
+        substitution=rf"\frac{{F}}{{\dot{{m}}_0}} = \frac{{(1+{f_total:.4f})({V9:.2f}) - {V0:.2f}}}{{1+{alpha:.2f}}} + \frac{{{alpha:.2f}({V19:.2f} - {V0:.2f})}}{{1+{alpha:.2f}}}",
+        result=rf"\frac{{F}}{{\dot{{m}}_0}} = {F_m0:.2f}\text{{ N}}\cdot\text{{s/kg}}",
+        explanation="Net thrust produced per kilogram per second of total inlet airflow.",
+        symbol=r"F/\dot{m}_0"
+    )
+    r.step(
+        title="Thrust Specific Fuel Consumption (TSFC)",
+        formula=r"\text{TSFC} = \frac{f_{\text{total}}}{(1+\alpha)(F/\dot{m}_0)}",
+        substitution=rf"\text{{TSFC}} = \frac{{{f_total:.5f}}}{{(1+{alpha:.2f})({F_m0:.2f})}}",
+        result=rf"\text{{TSFC}} = {S*1e6:.2f}\text{{ mg/(N}}\cdot\text{{s)}}",
+        explanation="Fuel mass burn rate required to sustain each unit of net propulsive thrust.",
+        symbol=r"\text{TSFC}"
+    )
+
     r.group("Flight condition")
     r.out("Ambient temperature", T0, "K", symbol="T\u2080")
     r.out("Ambient pressure", p0, "Pa", symbol="p\u2080")

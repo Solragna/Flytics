@@ -101,6 +101,19 @@ def geometric(h: float) -> float:
     return R_ATM * h / (R_ATM - h)
 
 
+def layer_parameters(h: float) -> tuple[float, float, float, float]:
+    """Return (h0, lapse_rate, t0, p0) base layer properties for geopotential altitude h [m]."""
+    i = 0
+    for k in range(len(_LAYERS)):
+        if h >= _LAYERS[k][0]:
+            i = k
+        else:
+            break
+    h0, lam, t0 = _LAYERS[i]
+    p0 = _PB[i]
+    return h0, lam, t0, p0
+
+
 def atmosphere(z: float, *, dT: float = 0.0) -> dict:
     """U.S. Standard Atmosphere 1976 properties at geometric altitude z [m].
 

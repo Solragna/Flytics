@@ -110,6 +110,109 @@ def _isentropic(inp):
         r.out("Total density", rho * r0r, "kg/m\u00b3", symbol="\u03c1\u2080")
         r.out("Mass flux", rho * V, "kg/(s\u00b7m\u00b2)", symbol="\u03c1V")
 
+    # Educational Step-by-Step Breakdown for Engineering Students
+    if mode == "M":
+        r.step(
+            title="Step 1: Given Mach Number (M)",
+            formula=r"M = M_{\text{input}}",
+            substitution=rf"M = {M:.4f}",
+            result=rf"M = {M:.4f} \quad (\text{{{r.groups[0]['rows'][1]['display']}}})",
+            explanation=f"Given Mach number M = {M:g} for {gas} (gamma = {g:g}, R = {R:g} J/(kg*K))."
+        )
+    elif mode == "p0p":
+        r.step(
+            title="Step 1: Solve Mach Number (M) from Stagnation Pressure Ratio (p₀/p)",
+            formula=r"M = \sqrt{\frac{2}{\gamma-1}\left[\left(\frac{p_0}{p}\right)^{\frac{\gamma-1}{\gamma}} - 1\right]}",
+            substitution=(rf"M = \sqrt{{\frac{{2}}{{{g:g} - 1}}\left[({v:g})^{{\frac{{{g:g}-1}}{{{g:g}}}}} - 1\right]}}"
+                         rf" = \sqrt{{{2/(g-1):.4f} \cdot [{v**((g-1)/g):.5f} - 1]}} = \sqrt{{{2/(g-1) * (v**((g-1)/g) - 1):.5f}}}"),
+            result=rf"M = {M:.4f}",
+            explanation=f"Inverting the isentropic pressure relation p_0/p = (1 + (gamma-1)/2 * M²)^(gamma/(gamma-1)) for given p_0/p = {v:g}."
+        )
+    elif mode == "t0t":
+        r.step(
+            title="Step 1: Solve Mach Number (M) from Stagnation Temperature Ratio (T₀/T)",
+            formula=r"M = \sqrt{\frac{2}{\gamma-1}\left(\frac{T_0}{T} - 1\right)}",
+            substitution=rf"M = \sqrt{{\frac{{2}}{{{g:g} - 1}}({v:g} - 1)}} = \sqrt{{{2/(g-1):.4f} \cdot {v - 1:.4f}}}",
+            result=rf"M = {M:.4f}",
+            explanation=f"Inverting the total temperature relation T_0/T = 1 + (gamma-1)/2 * M² for given T_0/T = {v:g}."
+        )
+    elif mode == "r0r":
+        r.step(
+            title="Step 1: Solve Mach Number (M) from Density Ratio (ρ₀/ρ)",
+            formula=r"M = \sqrt{\frac{2}{\gamma-1}\left[\left(\frac{\rho_0}{\rho}\right)^{\gamma-1} - 1\right]}",
+            substitution=rf"M = \sqrt{{\frac{{2}}{{{g:g}-1}}\left[({v:g})^{{{g-1:g}}} - 1\right]}} = \sqrt{{{2/(g-1):.4f} \cdot [{v**(g-1):.5f} - 1]}}",
+            result=rf"M = {M:.4f}",
+            explanation=f"Inverting rho_0/rho = (1 + (gamma-1)/2 * M²)^(1/(gamma-1)) for given rho_0/rho = {v:g}."
+        )
+    elif mode == "mu":
+        r.step(
+            title="Step 1: Solve Mach Number (M) from Mach Angle (μ)",
+            formula=r"M = \frac{1}{\sin\mu}",
+            substitution=rf"M = \frac{{1}}{{\sin({v:g}^\circ)}} = \frac{{1}}{{{math.sin(math.radians(v)):.5f}}}",
+            result=rf"M = {M:.4f}",
+            explanation=f"For supersonic flow, the half-angle of the Mach cone satisfies sin(mu) = 1/M."
+        )
+    else:  # area ratio or nu
+        branch_name = "subsonic" if "sub" in mode else "supersonic"
+        r.step(
+            title=f"Step 1: Solve Mach Number (M) from Area Ratio (A/A* = {v:g})",
+            formula=r"\frac{A}{A^*} = \frac{1}{M}\left[\frac{2}{\gamma+1}\left(1 + \frac{\gamma-1}{2}M^2\right)\right]^{\frac{\gamma+1}{2(\gamma-1)}}",
+            substitution=rf"\text{{Inverting }}\frac{{A}}{{A^*}}(M) = {v:g}\text{{ on the {branch_name} branch}}",
+            result=rf"M = {M:.4f}",
+            explanation="The area-Mach equation has two real roots for any A/A* > 1: a subsonic root (M < 1) and a supersonic root (M > 1), solved numerically via bracketed Brent root-finding."
+        )
+
+    r.step(
+        title="Total-to-Static Temperature Ratio (T₀/T)",
+        formula=r"\frac{T_0}{T} = 1 + \frac{\gamma - 1}{2} M^2",
+        substitution=rf"\frac{{T_0}}{{T}} = 1 + \frac{{{g:g} - 1}}{{2}} ({M:.4f})^2 = 1 + {(g-1)/2:.4f} \cdot {M**2:.4f} = 1 + {(g-1)/2 * M**2:.5f}",
+        result=rf"\frac{{T_0}}{{T}} = {t0t:.5f} \quad \left(\frac{{T}}{{T_0}} = {1/t0t:.5f}\right)",
+        explanation="Derived from 1D energy conservation h_0 = h + V²/2 = c_p T + V²/2. Stagnation temperature T_0 represents the maximum temperature reachable if flow kinetic energy is isentropically brought to rest."
+    )
+    r.step(
+        title="Total-to-Static Pressure Ratio (p₀/p)",
+        formula=r"\frac{p_0}{p} = \left(\frac{T_0}{T}\right)^{\frac{\gamma}{\gamma - 1}} = \left(1 + \frac{\gamma - 1}{2} M^2\right)^{\frac{\gamma}{\gamma - 1}}",
+        substitution=rf"\frac{{p_0}}{{p}} = \left({t0t:.5f}\right)^{{\frac{{{g:g}}}{{{g:g} - 1}}}} = \left({t0t:.5f}\right)^{{{g/(g-1):.4f}}}",
+        result=rf"\frac{{p_0}}{{p}} = {p0p:.5f} \quad \left(\frac{{p}}{{p_0}} = {1/p0p:.5f}\right)",
+        explanation=f"Follows from the isentropic p-T relation for calorically perfect gas with s = const. For {gas} (gamma = {g:g}), the exponent is {g/(g-1):.4f}."
+    )
+    r.step(
+        title="Total-to-Static Density Ratio (ρ₀/ρ)",
+        formula=r"\frac{\rho_0}{\rho} = \left(\frac{T_0}{T}\right)^{\frac{1}{\gamma - 1}} = \left(1 + \frac{\gamma - 1}{2} M^2\right)^{\frac{1}{\gamma - 1}}",
+        substitution=rf"\frac{{\rho_0}}{{\rho}} = \left({t0t:.5f}\right)^{{\frac{{1}}{{{g:g} - 1}}}} = \left({t0t:.5f}\right)^{{{1/(g-1):.4f}}}",
+        result=rf"\frac{{\rho_0}}{{\rho}} = {r0r:.5f} \quad \left(\frac{{\rho}}{{\rho_0}} = {1/r0r:.5f}\right)",
+        explanation=f"Quantifies isentropic compression of the fluid. The exponent is 1/(gamma-1) = {1/(g-1):.4f}."
+    )
+    r.step(
+        title="Critical Area Ratio (A/A*) & Sonic Ratios (T/T*, p/p*)",
+        formula=r"\frac{A}{A^*} = \frac{1}{M}\left[\frac{2}{\gamma + 1}\left(\frac{T_0}{T}\right)\right]^{\frac{\gamma + 1}{2(\gamma - 1)}}, \quad \frac{T}{T^*} = \frac{\frac{\gamma+1}{2}}{\frac{T_0}{T}}, \quad \frac{p}{p^*} = \frac{\left(\frac{\gamma+1}{2}\right)^{\frac{\gamma}{\gamma-1}}}{\frac{p_0}{p}}",
+        substitution=(rf"\frac{{A}}{{A^*}} = \frac{{1}}{{{M:.4f}}}\left[\frac{{2}}{{{g:g} + 1}}\left({t0t:.5f}\right)\right]^{{{(g+1)/(2*(g-1)):.4f}}} = {ar:.5f}, \quad "
+                     rf"\frac{{T}}{{T^*}} = \frac{{{(g+1)/2:.4f}}}{{{t0t:.5f}}} = {tstar:.5f}, \quad "
+                     rf"\frac{{p}}{{p^*}} = \frac{{{( (g+1)/2 )**(g/(g-1)):.4f}}}{{{p0p:.5f}}} = {((g+1)/2)**(g/(g-1)) / p0p:.5f}"),
+        result=rf"\frac{{A}}{{A^*}} = {ar:.5f}, \quad \frac{{T}}{{T^*}} = {tstar:.5f}, \quad \frac{{p}}{{p^*}} = {((g+1)/2)**(g/(g-1)) / p0p:.5f}",
+        explanation="Starred (*) values refer to the sonic throat state (M=1). A* is the minimum duct area required to pass the mass flow rate without choking."
+    )
+    if M >= 1:
+        r.step(
+            title="Supersonic Wave Geometry (Mach Angle μ & Prandtl-Meyer Angle ν)",
+            formula=r"\mu = \arcsin\left(\frac{1}{M}\right), \quad \nu(M) = \sqrt{\frac{\gamma+1}{\gamma-1}}\arctan\sqrt{\frac{\gamma-1}{\gamma+1}(M^2-1)} - \arctan\sqrt{M^2-1}",
+            substitution=rf"\mu = \arcsin\left(\frac{{1}}{{{M:.4f}}}\right) = {math.degrees(cf.mach_angle(M)):.2f}^\circ, \quad \nu = {math.degrees(cf.prandtl_meyer(M, g)):.2f}^\circ",
+            result=rf"\mu = {math.degrees(cf.mach_angle(M)):.3f}^\circ, \quad \nu = {math.degrees(cf.prandtl_meyer(M, g)):.3f}^\circ",
+            explanation="The Mach angle mu is the boundary of the zone of action for acoustic waves. The Prandtl-Meyer angle nu is the angle through which flow turns to expand isentropically from M=1 to M."
+        )
+    if inp["dimensional"]:
+        r.step(
+            title="Dimensional Conditions from Entered Static p and T",
+            formula=r"p_0 = p \cdot \left(\frac{p_0}{p}\right), \quad T_0 = T \cdot \left(\frac{T_0}{T}\right), \quad \rho = \frac{p}{R T}, \quad a = \sqrt{\gamma R T}, \quad V = M \cdot a",
+            substitution=(rf"p_0 = {inp['p']:g}\text{{ Pa}} \cdot {p0p:.4f} = {inp['p']*p0p:.1f}\text{{ Pa}}, \quad "
+                         rf"T_0 = {inp['T']:g}\text{{ K}} \cdot {t0t:.4f} = {inp['T']*t0t:.2f}\text{{ K}}, \quad "
+                         rf"\rho = \frac{{{inp['p']:g}}}{{{R:g} \cdot {inp['T']:g}}} = {inp['p']/(R*inp['T']):.4f}\text{{ kg/m}}^3, \quad "
+                         rf"a = \sqrt{{{g:g} \cdot {R:g} \cdot {inp['T']:g}}} = {math.sqrt(g*R*inp['T']):.2f}\text{{ m/s}}, \quad "
+                         rf"V = {M:.4f} \cdot {math.sqrt(g*R*inp['T']):.2f}\text{{ m/s}} = {M*math.sqrt(g*R*inp['T']):.2f}\text{{ m/s}}"),
+            result=rf"p_0 = {inp['p'] * p0p:.2f}\text{{ Pa}}, \quad T_0 = {inp['T'] * t0t:.2f}\text{{ K}}, \quad \rho = {inp['p']/(R*inp['T']):.4f}\text{{ kg/m}}^3, \quad V = {M*math.sqrt(g*R*inp['T']):.2f}\text{{ m/s}}",
+            explanation="Calculates dimensional physical states from the dimensionless isentropic ratios and user-supplied static pressure and temperature."
+        )
+
     ms = linspace(0.02, max(4.0, M * 1.25), 400)
     r.plot(**P.chart(
         [{"x": ms, "y": [1 / cf.p0_ratio(m, g) for m in ms], "label": "p/p\u2080"},
@@ -190,6 +293,92 @@ def _normal_shock(inp):
         r.out("Density", rho2, "kg/m\u00b3", symbol="\u03c1\u2082")
         r.out("Velocity", V2, "m/s", symbol="V\u2082")
         r.out("Total pressure", p2 * cf.p0_ratio(M2, g), "Pa", symbol="p\u2080\u2082")
+
+    # Educational Step-by-Step Breakdown for Engineering Students
+    if mode == "M1":
+        r.step(
+            title="Step 1: Given Upstream Mach Number (M₁)",
+            formula=r"M_1 = M_{1, \text{input}}",
+            substitution=rf"M_1 = {M1:.4f}",
+            result=rf"M_1 = {M1:.4f} \quad (\text{{Supersonic inflow: }} M_1 > 1)",
+            explanation=f"Given supersonic flow entering normal shock wave in {gas} (gamma = {g:g})."
+        )
+    elif mode == "p2p1":
+        r.step(
+            title="Step 1: Solve Upstream Mach (M₁) from Static Pressure Jump (p₂/p₁)",
+            formula=r"M_1 = \sqrt{1 + \frac{\gamma+1}{2\gamma}\left(\frac{p_2}{p_1} - 1\right)}",
+            substitution=(rf"M_1 = \sqrt{{1 + \frac{{{g:g}+1}}{{2({g:g})}}({v:g} - 1)}}"
+                         rf" = \sqrt{{1 + {(g+1)/(2*g):.4f} \cdot ({v-1:g})}} = \sqrt{{{1 + (g+1)/(2*g)*(v-1):.5f}}}"),
+            result=rf"M_1 = {M1:.4f}",
+            explanation=f"Inverting the Rankine-Hugoniot pressure relation for given static pressure jump p_2/p_1 = {v:g}."
+        )
+    elif mode == "M2":
+        r.step(
+            title="Step 1: Solve Upstream Mach (M₁) from Downstream Mach (M₂)",
+            formula=r"M_1 = \sqrt{\frac{2 + (\gamma-1)M_2^2}{2\gamma M_2^2 - (\gamma-1)}}",
+            substitution=(rf"M_1 = \sqrt{{\frac{{2 + ({g:g}-1)({v:g})^2}}{{2({g:g})({v:g})^2 - ({g:g}-1)}}}}"
+                         rf" = \sqrt{{\frac{{{2 + (g-1)*v**2:.4f}}}{{{2*g*v**2 - (g-1):.4f}}}}}"),
+            result=rf"M_1 = {M1:.4f}",
+            explanation=f"Inverting the normal shock Mach relation for given downstream Mach M_2 = {v:g}."
+        )
+    else:  # p02p01 or pitot
+        r.step(
+            title="Step 1: Solve Upstream Mach (M₁) from Total Pressure Ratio",
+            formula=r"\frac{p_{02}}{p_{01}}(M_1) = \left[\frac{(\gamma+1)M_1^2}{2+(\gamma-1)M_1^2}\right]^{\frac{\gamma}{\gamma-1}} \left[\frac{\gamma+1}{2\gamma M_1^2-(\gamma-1)}\right]^{\frac{1}{\gamma-1}} = " + f"{v:g}",
+            substitution=rf"\text{{Inverted numerically via bracketed Brent root-finding to yield }} M_1 = {M1:.4f}",
+            result=rf"M_1 = {M1:.4f}",
+            explanation="Solved by root-finding on the normal shock Rayleigh total pressure loss relation."
+        )
+
+    num_m2 = 2.0 + (g - 1.0) * M1**2
+    den_m2 = 2.0 * g * M1**2 - (g - 1.0)
+    r.step(
+        title="Downstream Mach Number (M₂)",
+        formula=r"M_2 = \sqrt{\frac{2 + (\gamma-1)M_1^2}{2\gamma M_1^2 - (\gamma-1)}}",
+        substitution=(rf"M_2 = \sqrt{{\frac{{2 + ({g:g}-1)({M1:.4f})^2}}{{2({g:g})({M1:.4f})^2 - ({g:g}-1)}}}}"
+                     rf" = \sqrt{{\frac{{{num_m2:.4f}}}{{{den_m2:.4f}}}}} = \sqrt{{{num_m2/den_m2:.5f}}}"),
+        result=rf"M_2 = {M2:.5f} \quad (\text{{Subsonic: }} M_2 < 1)",
+        explanation="Derived from 1D mass, momentum, and energy conservation across a normal discontinuity. Downstream flow is always subsonic."
+    )
+
+    r.step(
+        title="Static Pressure Jump Ratio (p₂/p₁)",
+        formula=r"\frac{p_2}{p_1} = 1 + \frac{2\gamma}{\gamma + 1}(M_1^2 - 1) = \frac{2\gamma M_1^2 - (\gamma - 1)}{\gamma + 1}",
+        substitution=(rf"\frac{{p_2}}{{p_1}} = 1 + \frac{{2({g:g})}}{{{g:g} + 1}}(({M1:.4f})^2 - 1)"
+                     rf" = 1 + {2*g/(g+1):.4f} \cdot ({M1**2 - 1:.4f}) = 1 + {2*g/(g+1)*(M1**2 - 1):.5f}"),
+        result=rf"\frac{{p_2}}{{p_1}} = {pr:.5f}",
+        explanation="The Rankine-Hugoniot pressure jump. A massive static pressure increase occurs across a thickness of only ~1 micron (a few mean free paths)."
+    )
+
+    num_rr = (g + 1.0) * M1**2
+    den_rr = 2.0 + (g - 1.0) * M1**2
+    r.step(
+        title="Density & Velocity Jump Ratio (ρ₂/ρ₁ and V₂/V₁)",
+        formula=r"\frac{\rho_2}{\rho_1} = \frac{V_1}{V_2} = \frac{(\gamma + 1) M_1^2}{2 + (\gamma - 1) M_1^2}",
+        substitution=(rf"\frac{{\rho_2}}{{\rho_1}} = \frac{{({g:g} + 1)({M1:.4f})^2}}{{2 + ({g:g} - 1)({M1:.4f})^2}}"
+                     rf" = \frac{{{num_rr:.4f}}}{{{den_rr:.4f}}} = {rr:.5f}, \quad \frac{{V_2}}{{V_1}} = \frac{{1}}{{{rr:.5f}}}"),
+        result=rf"\frac{{\rho_2}}{{\rho_1}} = {rr:.5f}, \quad \frac{{V_2}}{{V_1}} = {1/rr:.5f}",
+        explanation=f"From 1D mass conservation rho_1 * V_1 = rho_2 * V_2. Note that as M_1 -> infinity, density ratio reaches an asymptotic limit of (gamma+1)/(gamma-1) = {(g+1)/(g-1):.3f}."
+    )
+
+    r.step(
+        title="Static Temperature Ratio (T₂/T₁)",
+        formula=r"\frac{T_2}{T_1} = \left(\frac{p_2}{p_1}\right) \cdot \left(\frac{\rho_1}{\rho_2}\right)",
+        substitution=rf"\frac{{T_2}}{{T_1}} = ({pr:.5f}) \cdot \left(\frac{{1}}{{{rr:.5f}}}\right) = {pr:.5f} \cdot {1/rr:.5f}",
+        result=rf"\frac{{T_2}}{{T_1}} = {tr:.5f}",
+        explanation="Static temperature rises sharply across the shock because violent viscous dissipation converts directed bulk kinetic energy into internal thermal motion."
+    )
+
+    fac1 = rr ** (g / (g - 1.0))
+    fac2 = ( (g + 1.0) / (2.0 * g * M1**2 - (g - 1.0)) ) ** (1.0 / (g - 1.0))
+    r.step(
+        title="Total Pressure Ratio & Entropy Generation (p₀₂/p₀₁ and Δs)",
+        formula=r"\frac{p_{02}}{p_{01}} = \left[\frac{(\gamma+1)M_1^2}{2+(\gamma-1)M_1^2}\right]^{\frac{\gamma}{\gamma-1}} \left[\frac{\gamma+1}{2\gamma M_1^2-(\gamma-1)}\right]^{\frac{1}{\gamma-1}}, \quad \Delta s = -R \ln\left(\frac{p_{02}}{p_{01}}\right)",
+        substitution=(rf"\frac{{p_{{02}}}}{{p_{{01}}}} = ({rr:.5f})^{{{g/(g-1):.4f}}} \cdot \left(\frac{{{g:g}+1}}{{{den_m2:.4f}}}\right)^{{{1/(g-1):.4f}}}"
+                     rf" = {fac1:.5f} \cdot {fac2:.5f} = {p0r:.5f}, \quad \Delta s = -{R:g} \cdot \ln({p0r:.5f})"),
+        result=rf"\frac{{p_{{02}}}}{{p_{{01}}}} = {p0r:.5f} \quad (\text{{Stagnation pressure loss: }} {(1-p0r)*100:.2f}\%), \quad \Delta s = {cf.shock_entropy_rise(M1, g, R):.2f}\text{{ J/(kg}}\cdot\text{{K)}}",
+        explanation="Flow through a shock wave is adiabatic (T_02 = T_01) but non-isentropic (Delta s > 0). The entropy increase causes an unrecoverable stagnation pressure loss."
+    )
 
     ms = linspace(1.0, max(5.0, M1 * 1.2), 350)
     r.plot(**P.chart(
@@ -278,6 +467,42 @@ def _oblique_shock(inp):
         r.out("Downstream velocity", M2 * math.sqrt(g * R * T1 * tr), "m/s", symbol="V\u2082")
         r.out("Static pressure downstream", p1 * pr, "Pa", symbol="p\u2082")
         r.out("Static temperature downstream", T1 * tr, "K", symbol="T\u2082")
+
+    r.step(
+        title="Upstream Normal Mach Component (Mn₁)",
+        formula=r"M_{n1} = M_1 \sin\beta",
+        substitution=rf"M_{{n1}} = {M1:g} \times \sin({math.degrees(beta):.3f}^\circ) = {M1:g} \times {math.sin(beta):.5f}",
+        result=f"{Mn1:.4f}",
+        explanation="Flow through an oblique shock is analyzed by decomposing the velocity into normal and tangential components. Only the normal component undergoes a shock jump."
+    )
+    r.step(
+        title="Downstream Normal Mach (Mn₂)",
+        formula=r"M_{n2} = \sqrt{\frac{2 + (\gamma-1)M_{n1}^2}{2\gamma M_{n1}^2 - (\gamma-1)}}",
+        substitution=rf"M_{{n2}} = \sqrt{{\frac{{2 + ({g:g}-1)({Mn1:.4f})^2}}{{2({g:g})({Mn1:.4f})^2 - ({g:g}-1)}}}} = \sqrt{{\frac{{{2 + (g-1)*Mn1**2:.4f}}}{{{2*g*Mn1**2 - (g-1):.4f}}}}}",
+        result=f"{Mn2:.4f}",
+        explanation="Normal component downstream of the oblique shock wave is always subsonic (Mn₂ < 1), identical to normal shock physics."
+    )
+    r.step(
+        title="Downstream Total Mach Number (M₂)",
+        formula=r"M_2 = \frac{M_{n2}}{\sin(\beta - \theta)}",
+        substitution=rf"M_2 = \frac{{{Mn2:.4f}}}{{\sin({math.degrees(beta):.3f}^\circ - {math.degrees(theta):.3f}^\circ)}} = \frac{{{Mn2:.4f}}}{{\sin({math.degrees(beta-theta):.3f}^\circ)}}",
+        result=f"{M2:.4f}",
+        explanation="Recombining the normal downstream component with the preserved tangential velocity component gives total downstream Mach M₂."
+    )
+    r.step(
+        title="Static Pressure Jump (p₂/p₁)",
+        formula=r"\frac{p_2}{p_1} = 1 + \frac{2\gamma}{\gamma + 1}(M_{n1}^2 - 1)",
+        substitution=rf"\frac{{p_2}}{{p_1}} = 1 + \frac{{2({g:g})}}{{{g:g}+1}}(({Mn1:.4f})^2 - 1) = 1 + {2*g/(g+1):.4f} \times ({Mn1**2 - 1:.4f})",
+        result=f"{pr:.4f}",
+        explanation="Static pressure increases abruptly across the oblique wave in proportion to the normal Mach number Mn1."
+    )
+    r.step(
+        title="Stagnation Pressure Ratio (p₀₂/p₀₁)",
+        formula=r"\frac{p_{02}}{p_{01}} = \left[\frac{(\gamma+1)M_{n1}^2}{2+(\gamma-1)M_{n1}^2}\right]^{\frac{\gamma}{\gamma-1}} \left[\frac{\gamma+1}{2\gamma M_{n1}^2-(\gamma-1)}\right]^{\frac{1}{\gamma-1}}",
+        substitution=rf"\frac{{p_{{02}}}}{{p_{{01}}}}(M_{{n1}}={Mn1:.4f}) = {p0r:.5f}",
+        result=f"{p0r:.4f}",
+        explanation="Stagnation pressure loss is governed solely by the normal component Mn1. Because Mn1 < M1, an oblique shock is vastly more efficient (higher recovery) than a normal shock."
+    )
 
     # theta-beta-M diagram
     series = []
@@ -409,6 +634,35 @@ def _expansion(inp):
         r.out("Downstream static temperature", T1 * t_ratio, "K", symbol="T\u2082")
         r.out("Upstream velocity", M1 * math.sqrt(g * R * T1), "m/s", symbol="V\u2081")
         r.out("Downstream velocity", M2 * math.sqrt(g * R * T1 * t_ratio), "m/s", symbol="V\u2082")
+
+    r.step(
+        title="Upstream Prandtl-Meyer Function (ν₁)",
+        formula=r"\nu(M) = \sqrt{\frac{\gamma+1}{\gamma-1}} \arctan\sqrt{\frac{\gamma-1}{\gamma+1}(M^2-1)} - \arctan\sqrt{M^2-1}",
+        substitution=rf"\nu({M1:g}) = \sqrt{{\frac{{{g:g}+1}}{{{g:g}-1}}}} \arctan\sqrt{{\frac{{{g:g}-1}}{{{g:g}+1}}(({M1:g})^2-1)}} - \arctan\sqrt{{({M1:g})^2-1}}",
+        result=f"{math.degrees(nu1):.3f}° ({nu1:.4f} rad)",
+        explanation="The Prandtl-Meyer function evaluates the angle through which sonic flow (M=1) must turn to accelerate to Mach M."
+    )
+    r.step(
+        title="Downstream Prandtl-Meyer Angle (ν₂)",
+        formula=r"\nu(M_2) = \nu(M_1) + \Delta\theta",
+        substitution=rf"\nu(M_2) = {math.degrees(nu1):.3f}^\circ + {math.degrees(turn):.3f}^\circ",
+        result=f"{math.degrees(nu2):.3f}°",
+        explanation="Along an expansion fan, Riemann invariants dictate that each expansion wave increases the Prandtl-Meyer angle by the incremental turning angle Δθ."
+    )
+    r.step(
+        title="Downstream Mach Number (M₂)",
+        formula=r"\text{Solve } \nu(M_2) = \nu_2 \text{ via Brent root-finding}",
+        substitution=rf"\nu(M_2) = {math.degrees(nu2):.3f}^\circ \implies M_2 = {M2:.4f}",
+        result=f"{M2:.4f}",
+        explanation="The flow accelerates around convex corners; downstream Mach number M2 is always greater than upstream M1."
+    )
+    r.step(
+        title="Isentropic Static Pressure Ratio (p₂/p₁)",
+        formula=r"\frac{p_2}{p_1} = \frac{p_2/p_0}{p_1/p_0} = \left[\frac{1 + \frac{\gamma-1}{2}M_1^2}{1 + \frac{\gamma-1}{2}M_2^2}\right]^{\frac{\gamma}{\gamma-1}}",
+        substitution=rf"\frac{{p_2}}{{p_1}} = \left[\frac{{1 + \frac{{{g:g}-1}}{{2}}({M1:g})^2}}{{1 + \frac{{{g:g}-1}}{{2}}({M2:.4f})^2}}\right]^{{\frac{{{g:g}}}{{{g:g}-1}}}}",
+        result=f"{p_ratio:.5f}",
+        explanation="Prandtl-Meyer expansion is fully isentropic (Δs = 0, p02 = p01). Fluid pressure drops as flow accelerates."
+    )
 
     ms = linspace(1.0, 12.0, 500)
     r.plot(**P.chart(

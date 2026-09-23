@@ -11,7 +11,7 @@ from .. import plotting as P
 from ..core import CalculationError, Result, choice, integer, num, toggle
 from ..numeric import linspace, logspace, solve
 from ..physics import (A0_SL, GAMMA_AIR, P0_SL, R_AIR, RHO_SL, T0_SL,
-                       atmosphere, pressure_altitude, sutherland)
+                       atmosphere, layer_parameters, pressure_altitude, sutherland)
 
 CATEGORY = "Aerodynamics"
 
@@ -87,6 +87,94 @@ def _standard_atmosphere(inp):
             r.out("Reynolds number per metre", a["rho"] * V / a["mu"], "1/m")
             r.out("Reynolds number", a["rho"] * V * inp["L_ref"] / a["mu"],
                   symbol="Re", note=f"L = {inp['L_ref']:g} m")
+
+    # Educational Step-by-Step Breakdown for Engineering Students
+    h0_layer, lam_layer, t0_layer, pb_layer = layer_parameters(a["h"])
+
+    r.step(
+        title="Geopotential Altitude Conversion",
+        formula=r"H = \frac{r_E \cdot z}{r_E + z}",
+        substitution=rf"H = \frac{{6\,356\,766\text{{ m}} \cdot {z:.2f}\text{{ m}}}}{{6\,356\,766\text{{ m}} + {z:.2f}\text{{ m}}}} = \frac{{{6356766 * z:.3e}}}{{{6356766 + z:.2f}}}",
+        result=rf"H = {a['h']:.2f}\text{{ m}} \quad ({a['h']/FT:.1f}\text{{ ft}})",
+        explanation="Where r_E = 6,356,766 m is Earth's effective radius in USSA-1976. Geopotential altitude accounts for the inverse-square gravitational drop with altitude z, allowing the hydrostatic equation to use a constant nominal gravity g_0 = 9.80665 m/s²."
+    )
+
+    layer_desc = _layer_name(a["h"])
+    if lam_layer == 0.0:
+        t_formula = r"T_{\text{std}} = T_b \quad (\text{isothermal layer})"
+        t_sub = rf"T_b = {t0_layer:.2f}\text{{ K}} \quad (\text{{at base }} H_b = {h0_layer:.0f}\text{{ m}})"
+    else:
+        t_formula = r"T_{\text{std}} = T_b + L_b \cdot (H - H_b)"
+        dH = a["h"] - h0_layer
+        t_sub = (rf"T_{{\text{{std}}}} = {t0_layer:.2f}\text{{ K}} + ({lam_layer:+.4f}\text{{ K/m}}) \cdot ({a['h']:.2f}\text{{ m}} - {h0_layer:.0f}\text{{ m}})"
+                 rf" = {t0_layer:.2f} + ({lam_layer * dH:+.2f})")
+    if inp["dT"]:
+        t_formula += r", \quad T = T_{\text{std}} + \Delta T_{\text{ISA}}"
+        t_sub += rf", \quad T = {a['T_std']:.2f} + ({inp['dT']:+g}\text{{ K}})"
+
+    r.step(
+        title=f"Atmospheric Temperature in {layer_desc}",
+        formula=t_formula,
+        substitution=t_sub,
+        result=rf"T = {a['T']:.2f}\text{{ K}} \quad ({a['T'] - 273.15:.2f}^\circ\text{{C}})",
+        explanation=f"Evaluated in the {layer_desc} where base altitude H_b = {h0_layer:g} m, base temperature T_b = {t0_layer:g} K, and lapse rate L_b = {lam_layer*1000:+.2f} K/km."
+    )
+
+    if lam_layer == 0.0:
+        p_formula = r"p = p_b \cdot \exp\left(-\frac{g_0 \cdot (H - H_b)}{R_{\text{air}} \cdot T_b}\right)"
+        dH = a["h"] - h0_layer
+        p_arg = -9.80665 * dH / (287.05287 * t0_layer)
+        p_sub = (rf"p = {pb_layer:.2f}\text{{ Pa}} \cdot \exp\left(-\frac{{9.80665\text{{ m/s}}^2 \cdot {dH:.2f}\text{{ m}}}}{{287.05287\text{{ J/(kg}}\cdot\text{{K)}} \cdot {t0_layer:.2f}\text{{ K}}}}\right)"
+                 rf" = {pb_layer:.2f} \cdot \exp({p_arg:.5f}) = {pb_layer:.2f} \cdot {math.exp(p_arg):.6f}")
+    else:
+        exp_n = -9.80665 / (287.05287 * lam_layer)
+        p_formula = r"p = p_b \cdot \left(\frac{T_{\text{std}}}{T_b}\right)^{-\frac{g_0}{R_{\text{air}} \cdot L_b}}"
+        t_rat = a["T_std"] / t0_layer
+        p_sub = (rf"p = {pb_layer:.2f}\text{{ Pa}} \cdot \left(\frac{{{a['T_std']:.2f}\text{{ K}}}}{{{t0_layer:.2f}\text{{ K}}}}\right)^{{-\frac{{9.80665}}{{287.05287 \cdot ({lam_layer:+.4f})}}}}"
+                 rf" = {pb_layer:.2f} \cdot ({t_rat:.5f})^{{{exp_n:.5f}}} = {pb_layer:.2f} \cdot {t_rat**exp_n:.6f}")
+
+    r.step(
+        title="Barometric Pressure Integration",
+        formula=p_formula,
+        substitution=p_sub,
+        result=rf"p = {a['p']:.2f}\text{{ Pa}} \quad ({a['p']/100:.2f}\text{{ hPa}}, \ \delta = p/p_0 = {a['delta']:.5f})",
+        explanation=f"Derived by integrating hydrostatic equilibrium dp = -rho * g_0 * dh with ideal gas equation p = rho * R * T. Base layer pressure p_b = {pb_layer:.2f} Pa (sea level p_0 = 101,325 Pa)."
+    )
+
+    r.step(
+        title="Air Density (Ideal Gas Law)",
+        formula=r"\rho = \frac{p}{R_{\text{air}} \cdot T}",
+        substitution=rf"\rho = \frac{{{a['p']:.2f}\text{{ Pa}}}}{{287.05287\text{{ J/(kg}}\cdot\text{{K)}} \cdot {a['T']:.2f}\text{{ K}}}} = \frac{{{a['p']:.2f}}}{{{287.05287 * a['T']:.2f}}}",
+        result=rf"\rho = {a['rho']:.4f}\text{{ kg/m}}^3 \quad (\sigma = \rho/\rho_0 = {a['sigma']:.5f}, \ \rho_0 = 1.2250\text{{ kg/m}}^3)",
+        explanation="Relates the state variables for dry atmospheric air behaving as an ideal gas with gas constant R_air = 287.05287 J/(kg*K)."
+    )
+
+    r.step(
+        title="Speed of Sound",
+        formula=r"a = \sqrt{\gamma \cdot R_{\text{air}} \cdot T}",
+        substitution=rf"a = \sqrt{{1.4 \cdot 287.05287\text{{ J/(kg}}\cdot\text{{K)}} \cdot {a['T']:.2f}\text{{ K}}}} = \sqrt{{401.874 \cdot {a['T']:.2f}}} = \sqrt{{{401.874 * a['T']:.2f}}}",
+        result=rf"a = {a['a']:.2f}\text{{ m/s}} \quad ({a['a']/KT:.2f}\text{{ kt}}, \ {a['a']*3.6:.2f}\text{{ km/h}})",
+        explanation="Speed of small acoustic pressure waves in a calorically perfect gas with gamma = 1.4; depends solely on absolute temperature T."
+    )
+
+    r.step(
+        title="Dynamic Viscosity (Sutherland's Law)",
+        formula=r"\mu = \mu_0 \cdot \left(\frac{T}{T_0}\right)^{3/2} \cdot \left(\frac{T_0 + S}{T + S}\right)",
+        substitution=(rf"\mu = 1.7894\times 10^{{-5}}\text{{ Pa}}\cdot\text{{s}} \cdot \left(\frac{{{a['T']:.2f}}}{{288.15}}\right)^{{1.5}} \cdot \left(\frac{{288.15 + 110.4}}{{{a['T']:.2f} + 110.4}}\right)"
+                     rf" = 1.7894\times 10^{{-5}} \cdot {(a['T']/288.15)**1.5:.5f} \cdot {398.55/(a['T'] + 110.4):.5f}"),
+        result=rf"\mu = {a['mu']:.4e}\text{{ Pa}}\cdot\text{{s}} \quad (\text{{Kinematic }} \nu = \mu/\rho = {a['nu']:.4e}\text{{ m}}^2\text{{/s}})",
+        explanation="Sutherland's kinetic theory formula where mu_0 = 1.7894×10⁻⁵ Pa*s at T_0 = 288.15 K, and effective Sutherland temperature S = 110.4 K."
+    )
+
+    if inp["with_speed"]:
+        r.step(
+            title="Dynamic Pressure & Flight Mach Number",
+            formula=r"q = \frac{1}{2}\rho V^2, \quad M = \frac{V}{a}, \quad V_{\text{EAS}} = V \cdot \sqrt{\sigma}",
+            substitution=(rf"q = 0.5 \cdot {a['rho']:.4f}\text{{ kg/m}}^3 \cdot ({V:.2f}\text{{ m/s}})^2 = 0.5 \cdot {a['rho']:.4f} \cdot {V**2:.2f},"
+                         rf" \quad M = \frac{{{V:.2f}}}{{{a['a']:.2f}}} = {V/a['a']:.4f}"),
+            result=rf"q = {0.5 * a['rho'] * V * V:.2f}\text{{ Pa}}, \quad M = {V / a['a']:.4f}, \quad V_{{\text{{EAS}}}} = {V * math.sqrt(a['sigma']):.2f}\text{{ m/s}}",
+            explanation="Dynamic pressure q is the kinetic energy of fluid flow per unit volume, governing vehicle aerodynamic loads, lift, and drag."
+        )
 
     zs = linspace(0.0, 86000.0, 400)
     props = [atmosphere(zz) for zz in zs]
@@ -207,6 +295,79 @@ def _airspeed(inp):
     r.out("Total air temperature", atm["T"] * cf.t0_ratio(M, GAMMA_AIR), "K",
           symbol="TAT", note="ram rise at recovery factor 1.0")
 
+    # Educational Step-by-Step Breakdown for Engineering Students
+    r.step(
+        title="Ambient Atmospheric State at Flight Altitude",
+        formula=r"p = p(z), \quad \rho = \rho(z), \quad a = \sqrt{\gamma R_{\text{air}} T}, \quad \sigma = \frac{\rho}{\rho_0}",
+        substitution=(rf"z = {z:.1f}\text{{ m}}, \quad p = {p:.1f}\text{{ Pa}}, \quad \rho = {rho:.4f}\text{{ kg/m}}^3,"
+                     rf" \quad a = {a:.2f}\text{{ m/s}}, \quad \sigma = \frac{{{rho:.4f}}}{{1.2250}} = {sigma:.5f}"),
+        result=rf"\sigma = {sigma:.5f}, \quad \sqrt{{\sigma}} = {math.sqrt(sigma):.5f}, \quad a = {a:.2f}\text{{ m/s}} \quad ({a/KT:.1f}\text{{ kt}})",
+        explanation="Standard sea-level air has p_0 = 101,325 Pa, rho_0 = 1.2250 kg/m³, a_0 = 340.294 m/s. All airspeed conversions stem from these local ambient values."
+    )
+
+    if known == "cas":
+        Mc_val = CAS / A0_SL
+        r.step(
+            title="Step 1: Impact Pressure (qc) from Calibrated Airspeed",
+            formula=r"M_{\text{CAS}} = \frac{V_{\text{CAS}}}{a_0}, \quad q_c = p_0 \cdot \left[\left(1 + \frac{\gamma-1}{2} M_{\text{CAS}}^2\right)^{\frac{\gamma}{\gamma-1}} - 1\right]",
+            substitution=(rf"M_{{\text{{CAS}}}} = \frac{{{CAS:.2f}\text{{ m/s}}}}{{340.294\text{{ m/s}}}} = {Mc_val:.4f}, \quad "
+                         rf"q_c = 101\,325\text{{ Pa}} \cdot \left[\left(1 + 0.2 \cdot ({Mc_val:.4f})^2\right)^{{3.5}} - 1\right]"
+                         rf" = 101\,325 \cdot [({1 + 0.2*Mc_val**2:.5f})^{{3.5}} - 1]"),
+            result=rf"q_c = {qc:.2f}\text{{ Pa}} \quad ({qc/100:.2f}\text{{ hPa}})",
+            explanation="The airspeed indicator measures impact pressure q_c = p_0 - p. It is calibrated mechanically to read CAS by assuming sea-level standard conditions."
+        )
+        p_ratio = qc / p + 1.0
+        r.step(
+            title="Step 2: Flight Mach Number (M) from Sensed qc and Altitude Pressure",
+            formula=r"\frac{p_0}{p} = 1 + \frac{q_c}{p}, \quad M = \sqrt{\frac{2}{\gamma-1}\left[\left(\frac{p_0}{p}\right)^{\frac{\gamma-1}{\gamma}} - 1\right]}",
+            substitution=(rf"\frac{{p_0}}{{p}} = 1 + \frac{{{qc:.2f}\text{{ Pa}}}}{{{p:.1f}\text{{ Pa}}}} = {p_ratio:.5f}, \quad "
+                         rf"M = \sqrt{{5 \cdot \left[({p_ratio:.5f})^{{2/7}} - 1\right]}} = \sqrt{{5 \cdot [{p_ratio**(2/7):.5f} - 1]}}"),
+            result=rf"M = {M:.4f}",
+            explanation="At altitude, the lower static pressure p means the same impact pressure q_c corresponds to a higher flight Mach number than at sea level."
+        )
+    elif known == "tas":
+        r.step(
+            title="Step 1: Flight Mach Number (M) from True Airspeed",
+            formula=r"M = \frac{V_{\text{TAS}}}{a}",
+            substitution=rf"M = \frac{{{V:.2f}\text{{ m/s}}}}{{{a:.2f}\text{{ m/s}}}}",
+            result=rf"M = {M:.4f}",
+            explanation="True airspeed is the physical speed through the air. The ratio to local speed of sound a gives the actual Mach number."
+        )
+    elif known == "eas":
+        r.step(
+            title="Step 1: True Airspeed (TAS) from Equivalent Airspeed",
+            formula=r"V_{\text{TAS}} = \frac{V_{\text{EAS}}}{\sqrt{\sigma}}",
+            substitution=rf"V_{{\text{{TAS}}}} = \frac{{{EAS:.2f}\text{{ m/s}}}}{{\sqrt{{{sigma:.5f}}}}} = \frac{{{EAS:.2f}}}{{{math.sqrt(sigma):.5f}}}",
+            result=rf"V_{{\text{{TAS}}}} = {V:.2f}\text{{ m/s}} \quad ({V/KT:.2f}\text{{ kt}})",
+            explanation="Equivalent airspeed EAS matches sea-level dynamic pressure. Dividing by sqrt(sigma) restores true velocity through thin air."
+        )
+    else:  # mach
+        r.step(
+            title="Step 1: True Airspeed (TAS) from Mach Number",
+            formula=r"V_{\text{TAS}} = M \cdot a",
+            substitution=rf"V_{{\text{{TAS}}}} = {M:.4f} \cdot {a:.2f}\text{{ m/s}}",
+            result=rf"V_{{\text{{TAS}}}} = {V:.2f}\text{{ m/s}} \quad ({V/KT:.2f}\text{{ kt}})",
+            explanation="Calculates absolute vehicle velocity through the ambient air using the local speed of sound."
+        )
+
+    r.step(
+        title="True Airspeed (TAS) & Equivalent Airspeed (EAS)",
+        formula=r"V_{\text{TAS}} = M \cdot a, \quad V_{\text{EAS}} = V_{\text{TAS}} \cdot \sqrt{\sigma}",
+        substitution=(rf"V_{{\text{{TAS}}}} = {M:.4f} \cdot {a:.2f}\text{{ m/s}} = {V:.2f}\text{{ m/s}}, \quad "
+                     rf"V_{{\text{{EAS}}}} = {V:.2f}\text{{ m/s}} \cdot \sqrt{{{sigma:.5f}}} = {V:.2f} \cdot {math.sqrt(sigma):.5f}"),
+        result=rf"V_{{\text{{TAS}}}} = {V:.2f}\text{{ m/s}} \ ({V/KT:.2f}\text{{ kt}}), \quad V_{{\text{{EAS}}}} = {EAS:.2f}\text{{ m/s}} \ ({EAS/KT:.2f}\text{{ kt}})",
+        explanation="EAS directly drives aerodynamic lift and stall margin because q = 1/2 * rho_0 * EAS² = 1/2 * rho * TAS²."
+    )
+
+    r.step(
+        title="Compressibility Correction & Dynamic Pressure",
+        formula=r"\Delta V_c = V_{\text{CAS}} - V_{\text{EAS}}, \quad q = \frac{1}{2}\rho V_{\text{TAS}}^2 = \frac{1}{2}\rho_0 V_{\text{EAS}}^2",
+        substitution=(rf"\Delta V_c = {CAS:.2f}\text{{ m/s}} - {EAS:.2f}\text{{ m/s}} = {CAS - EAS:.2f}\text{{ m/s}} \ ({(CAS-EAS)/KT:.2f}\text{{ kt}}), \quad "
+                     rf"q = 0.5 \cdot 1.2250\text{{ kg/m}}^3 \cdot ({EAS:.2f}\text{{ m/s}})^2"),
+        result=rf"q = {q_true:.2f}\text{{ Pa}}, \quad \Delta V_c = {CAS - EAS:.2f}\text{{ m/s}} \ ({(CAS-EAS)/KT:.2f}\text{{ kt}})",
+        explanation="The difference between CAS and EAS represents the compressibility error in pitot instrumentation. It grows rapidly at high altitudes and high speeds."
+    )
+
     zs = linspace(0, 15000, 200)
     tas_line, eas_line = [], []
     for zz in zs:
@@ -279,6 +440,37 @@ def _similarity(inp):
         r.out("Pressure for Re matching at the same V and T", rho / scale * R_AIR * T, "Pa")
         r.out("Velocity for Mach matching", V, "m/s",
               note="Mach scaling is independent of model size")
+
+    # Educational Step-by-Step Breakdown for Engineering Students
+    r.step(
+        title="Reynolds Number Definition & Evaluation",
+        formula=r"\text{Re} = \frac{\rho \cdot V \cdot L}{\mu} = \frac{V \cdot L}{\nu}",
+        substitution=rf"\text{{Re}} = \frac{{{rho:.4f}\text{{ kg/m}}^3 \cdot {V:.2f}\text{{ m/s}} \cdot {L:.3f}\text{{ m}}}}{{{mu:.4e}\text{{ Pa}}\cdot\text{{s}}}}",
+        result=rf"\text{{Re}} = {Re:.4e}\quad (\text{{Unit Re}} = {rho*V/mu:.4e}\text{{ m}}^{{-1}})",
+        explanation="Dimensionless ratio of inertial forces to viscous forces. When Re < 5×10⁵, flow on a smooth surface remains laminar; higher Re promotes boundary-layer transition to turbulent flow."
+    )
+    r.step(
+        title="Mach Number & Incompressibility Threshold",
+        formula=r"M = \frac{V}{a} = \frac{V}{\sqrt{\gamma R T}}",
+        substitution=rf"M = \frac{{{V:.2f}\text{{ m/s}}}}{{{a:.2f}\text{{ m/s}}}}",
+        result=rf"M = {M:.4f}\quad \text{{({_speed_regime(M)})}}",
+        explanation="Flow compressibility effects become noticeable around M > 0.3 (where density variations exceed 5%). At high subsonic speeds, shock formation begins near the critical Mach number."
+    )
+    r.step(
+        title="Knudsen Number (Continuum Hypothesis Check)",
+        formula=r"\text{Kn} = \frac{\lambda}{L} \approx 1.26 \sqrt{\gamma} \frac{M}{\text{Re}}",
+        substitution=rf"\text{{Kn}} \approx 1.26 \cdot \sqrt{{1.4}} \cdot \frac{{{M:.4f}}}{{{Re:.4e}}}",
+        result=rf"\text{{Kn}} = {1.26 * math.sqrt(GAMMA_AIR) * M / Re:.4e}",
+        explanation="For Kn << 0.01, the molecular mean free path lambda is negligible relative to vehicle scale L, confirming the validity of the Navier-Stokes continuum equations."
+    )
+    if inp["scale"]:
+        r.step(
+            title="Dynamic Similarity Scaling Condition",
+            formula=r"\text{Re}_m = \text{Re}_{\text{full}} \implies V_m = V \cdot \left(\frac{L}{L_m}\right) \cdot \left(\frac{\rho}{\rho_m}\right) \cdot \left(\frac{\mu_m}{\mu}\right)",
+            substitution=rf"V_m = {V:.2f}\text{{ m/s}} \cdot \left(\frac{1}{{{scale:.4f}}}\right)",
+            result=rf"V_m = {V/scale:.2f}\text{{ m/s}} \quad (\text{{Scale }} 1:{1/scale:.2f})",
+            explanation="To replicate the full-scale boundary layer on a scaled sub-model in identical air, velocity must increase inversely with scale. In practice, wind tunnels often pressurize to increase density rho instead."
+        )
 
     res = logspace(1e2, 1e8, 300)
     r.plot(**P.chart(
@@ -414,6 +606,35 @@ def _thin_airfoil(inp):
     r.out("Fourier coefficient A\u2081", A1)
     r.out("Fourier coefficient A\u2082", A2)
 
+    r.step(
+        title="Thin Airfoil Lift-Curve Slope",
+        formula=r"a_0 = \frac{dc_l}{d\alpha} = 2\pi",
+        substitution=r"a_0 = 2\pi \approx 6.28319\text{ rad}^{-1} = 0.10966\text{ deg}^{-1}",
+        result=f"{2 * math.pi:.5f} rad⁻¹",
+        explanation="Classical thin airfoil theory shows that all 2D thin airfoils in incompressible, inviscid flow have a theoretical lift slope of exactly 2π per radian."
+    )
+    r.step(
+        title="Zero-Lift Angle of Attack",
+        formula=r"\alpha_{L0} = -\frac{1}{\pi} \int_0^\pi \frac{dz}{dx} (\cos\theta - 1) \, d\theta",
+        substitution=rf"\alpha_{{L0}} = -\frac{{1}}{{\pi}} \int_0^\pi \frac{{dz}}{{dx}}(\cos\theta - 1) \, d\theta \approx {math.degrees(alpha_L0):.3f}^\circ",
+        result=f"{math.degrees(alpha_L0):.3f}°",
+        explanation="Evaluated by integrating the camber line slope dz/dx across the chord using Glauert's coordinate transformation x/c = (1 - cos θ)/2. For symmetric airfoils (m=0), α_L0 is exactly 0°."
+    )
+    r.step(
+        title="Section Lift Coefficient",
+        formula=r"c_l = a_0 (\alpha - \alpha_{L0}) = 2\pi (\alpha - \alpha_{L0})",
+        substitution=rf"c_l = 2\pi \left({inp['alpha']}^\circ - ({math.degrees(alpha_L0):.3f}^\circ)\right) \times \frac{{\pi}}{{180}} = 2\pi \times {alpha - alpha_L0:.5f}",
+        result=f"{cl:.4f}",
+        explanation="The net section lift coefficient depends linearly on the effective angle of attack measured relative to the zero-lift datum."
+    )
+    r.step(
+        title="Quarter-Chord Pitching Moment & Aerodynamic Center",
+        formula=r"c_{m,c/4} = \frac{\pi}{4}(A_2 - A_1), \quad x_{cp} = \frac{c}{4} - \frac{c_{m,c/4}}{c_l}",
+        substitution=rf"c_{{m,c/4}} = \frac{{\pi}}{{4}}({A2:.5f} - {A1:.5f}) = {cm_c4:.5f}, \quad x_{{cp}} = 0.25 - \frac{{{cm_c4:.5f}}}{{{cl:.4f}}}",
+        result=f"c_{{m,c/4}} = {cm_c4:.4f}, \ x_{{cp}} = {x_cp:.4f} c" if not math.isnan(x_cp) else f"c_{{m,c/4}} = {cm_c4:.4f}",
+        explanation="In thin airfoil theory, the quarter chord (x = 0.25 c) is the aerodynamic center because cm,c/4 is invariant with angle of attack. The center of pressure moves with cl."
+    )
+
     if inp["with_compressibility"] and inp["M"] > 0:
         M = inp["M"]
         if M >= 1:
@@ -424,6 +645,13 @@ def _thin_airfoil(inp):
         r.out("Prandtl-Glauert factor", 1 / beta_pg, symbol="1/\u03b2")
         r.out("Compressible lift coefficient", cl / beta_pg, symbol="c_l,comp")
         r.out("Compressible lift-curve slope", 2 * math.pi / beta_pg, "per rad")
+        r.step(
+            title="Prandtl-Glauert Compressibility Correction",
+            formula=r"\beta = \sqrt{1 - M^2}, \quad c_{l,\text{comp}} = \frac{c_l}{\beta}",
+            substitution=rf"\beta = \sqrt{{1 - {M}^2}} = {beta_pg:.4f}, \quad c_{{l,\text{comp}}} = \frac{{{cl:.4f}}}{{{beta_pg:.4f}}}",
+            result=f"{cl / beta_pg:.4f}",
+            explanation="The linearized subsonic potential equation shows that fluid compressibility steepens the pressure gradients by the factor 1/√(1 - M²)."
+        )
 
     fig, ax = P.new_axes(figsize=(7.4, 2.8))
     ax.plot(geo["xu"], geo["yu"], color=P.INK, lw=2.0)
@@ -530,6 +758,28 @@ def _lifting_line(inp):
     r.out("Lift-to-induced-drag ratio", CL / CDi if CDi else float("inf"),
           symbol="C_L/C_Di")
 
+    r.step(
+        title="Prandtl Lifting-Line Lift Coefficient",
+        formula=r"C_L = \pi \cdot AR \cdot A_1",
+        substitution=rf"C_L = \pi \times {AR:g} \times {A1:.6f}",
+        result=f"{CL:.4f}",
+        explanation="In Prandtl lifting-line theory, total wing lift is governed exclusively by the first Fourier coefficient A₁ of the circulation distribution."
+    )
+    r.step(
+        title="Span Efficiency Factor & Induced Drag",
+        formula=r"\delta = \sum_{n=3,5,\dots} n \left(\frac{A_n}{A_1}\right)^2, \quad e = \frac{1}{1 + \delta}, \quad C_{Di} = \frac{C_L^2}{\pi \cdot AR \cdot e}",
+        substitution=rf"\delta = {delta:.5f}, \quad e = \frac{{1}}{{1 + {delta:.5f}}} = {e:.4f}, \quad C_{{Di}} = \frac{{{CL:.4f}^2}}{{\pi \times {AR:g} \times {e:.4f}}}",
+        result=f"e = {e:.4f}, \ C_{{Di}} = {CDi:.5f}",
+        explanation="Induced drag is minimized (e = 1, δ = 0) when the circulation distribution is strictly elliptic. Deviations due to wing taper or twist increase induced drag."
+    )
+    r.step(
+        title="3D Wing Lift-Curve Slope",
+        formula=r"C_{L\alpha} = \frac{a_0}{1 + \frac{a_0}{\pi \cdot AR}(1 + \delta)}",
+        substitution=rf"C_{{L\alpha}} = \frac{{{a0:g}}}{{1 + \frac{{{a0:g}}}{{\pi \times {AR:g}}}(1 + {delta:.4f})}} = {CL_alpha:.5f}\text{{ rad}}^{{-1}}",
+        result=f"{CL_alpha:.4f} rad⁻¹ ({CL_alpha * math.pi / 180:.4f} deg⁻¹)",
+        explanation="Downwash induced along the span reduces the effective angle of attack seen by every section, reducing the 3D wing lift slope below the 2D airfoil slope a0."
+    )
+
     if inp["dimensional"]:
         b, rho, V = inp["b"], inp["rho"], inp["V"]
         S = b * b / AR
@@ -607,6 +857,43 @@ def _drag_polar(inp):
         r.out("Minimum drag", W / LD_max, "N", symbol="D_min")
         r.out("Speed for minimum power", V_md / 3 ** 0.25, "m/s", symbol="V_mp")
 
+    r.step(
+        title="Induced Drag Factor (k)",
+        formula=r"k = \frac{1}{\pi \cdot AR \cdot e}",
+        substitution=rf"k = \frac{{1}}{{\pi \times {AR:g} \times {e:g}}} = \frac{{1}}{{{math.pi * AR * e:.4f}}}",
+        result=f"{k:.6f}",
+        explanation="The induced drag factor represents the drag penalty due to downwash produced by the wingtip trailing vortex system."
+    )
+    r.step(
+        title="Induced & Total Drag Coefficients",
+        formula=r"C_{Di} = k C_L^2, \quad C_D = C_{D0} + C_{Di}",
+        substitution=rf"C_{{Di}} = {k:.6f} \times ({CL:g})^2 = {k * CL ** 2:.5f}, \quad C_D = {CD0:g} + {k * CL ** 2:.5f}",
+        result=f"C_{{Di}} = {k * CL ** 2:.5f}, \ C_D = {CD:.5f}",
+        explanation=f"At C_L = {CL:g}, induced drag accounts for {100 * k * CL ** 2 / CD:.1f}% of the total aerodynamic drag, with parasite drag C_D0 accounting for the remainder."
+    )
+    r.step(
+        title="Lift-to-Drag Ratio (L/D)",
+        formula=r"\frac{L}{D} = \frac{C_L}{C_D}",
+        substitution=rf"\frac{{L}}{{D}} = \frac{{{CL:g}}}{{{CD:.5f}}}",
+        result=f"{CL / CD:.2f}",
+        explanation="Aerodynamic efficiency is quantified by L/D, which directly dictates cruise range and gliding angle (glide slope = 1 / (L/D))."
+    )
+    r.step(
+        title="Maximum Lift-to-Drag Condition (Minimum Drag)",
+        formula=r"C_{L,md} = \sqrt{\frac{C_{D0}}{k}}, \quad (L/D)_{\max} = \frac{1}{2\sqrt{C_{D0} \cdot k}}",
+        substitution=rf"C_{{L,md}} = \sqrt{{\frac{{{CD0:g}}}{{{k:.6f}}}}} = {CL_md:.4f}, \quad (L/D)_{{\max}} = \frac{{1}}{{2\sqrt{{{CD0:g} \times {k:.6f}}}}}",
+        result=f"C_{{L,md}} = {CL_md:.4f}, \ (L/D)_{{\max}} = {LD_max:.2f}",
+        explanation="Maximum aerodynamic efficiency occurs when induced drag equals parasite drag (CDi = CD0), giving CD = 2·CD0."
+    )
+    if inp["dimensional"]:
+        r.step(
+            title="Minimum Drag Airspeed",
+            formula=r"V_{md} = \sqrt{\frac{2 W}{\rho S C_{L,md}}}",
+            substitution=rf"V_{{md}} = \sqrt{{\frac{{2 \times {W:g}}}{{{rho:g} \times {S:g} \times {CL_md:.4f}}}}}",
+            result=f"{V_md:.2f} m/s",
+            explanation=f"Airspeed for minimum total drag in steady level flight at weight W = {W:g} N and density ρ = {rho:g} kg/m³."
+        )
+
     cls = linspace(0.0, max(2.0, CL * 1.3), 300)
     r.plot(**P.chart(
         [{"x": [CD0 + k * c ** 2 for c in cls], "y": cls, "label": "drag polar"},
@@ -675,6 +962,44 @@ def _boundary_layer(inp):
     r.out("Wall shear stress at x = L",
           (0.664 / math.sqrt(Re_L) if lam else 0.0592 / Re_L ** 0.2) * q, "Pa",
           symbol="\u03c4_w")
+
+    r.step(
+        title="Trailing Edge Reynolds Number",
+        formula=r"Re_L = \frac{\rho V L}{\mu}",
+        substitution=rf"Re_L = \frac{{{rho:g} \times {V:g} \times {L:g}}}{{{mu:g}}}",
+        result=f"{Re_L:.3e}",
+        explanation=f"Determines the flow regime at the trailing edge. Transition threshold is Re_tr = {Re_tr:g}; flow is {'laminar' if lam else 'turbulent'}."
+    )
+    if lam:
+        r.step(
+            title="Blasius Laminar Boundary Layer Thickness",
+            formula=r"\delta(L) = \frac{5.0 L}{\sqrt{Re_L}}, \quad \delta^*(L) = \frac{1.72 L}{\sqrt{Re_L}}, \quad \theta(L) = \frac{0.664 L}{\sqrt{Re_L}}",
+            substitution=rf"\delta = \frac{{5.0 \times {L:g}}}{{\sqrt{{{Re_L:.3e}}}}} = {d_lam:.4e}\text{{ m}}",
+            result=f"δ = {d_lam * 1000:.2f} mm",
+            explanation="Exact similarity solution of the Prandtl boundary layer equations for a laminar flat plate (Blasius 1908)."
+        )
+        r.step(
+            title="Laminar Skin Friction Drag",
+            formula=r"C_F = \frac{1.328}{\sqrt{Re_L}}, \quad D_f = C_F \left(\frac{1}{2}\rho V^2\right) L",
+            substitution=rf"C_F = \frac{{1.328}}{{\sqrt{{{Re_L:.3e}}}}} = {CF:.5f}, \quad D_f = {CF:.5f} \times ({q:.1f}\text{{ Pa}}) \times {L:g}\text{{ m}}",
+            result=f"{CF * q * L:.2f} N/m",
+            explanation="Integrated total shear stress per unit span on one side of the plate."
+        )
+    else:
+        r.step(
+            title="Turbulent Boundary Layer (1/7 Power Law)",
+            formula=r"\delta(L) = \frac{0.37 L}{Re_L^{0.2}}, \quad \delta^* = \frac{\delta}{8}, \quad \theta = \frac{7\delta}{72}",
+            substitution=rf"\delta = \frac{{0.37 \times {L:g}}}{{({Re_L:.3e})^{{0.2}}}} = {d_turb:.4e}\text{{ m}}",
+            result=f"δ = {d_turb * 1000:.2f} mm",
+            explanation="Prandtl 1/7th power-law velocity profile approximation for high Reynolds number turbulent boundary layers."
+        )
+        r.step(
+            title="Turbulent Skin Friction Drag",
+            formula=r"C_F = \frac{0.074}{Re_L^{0.2}}, \quad D_f = C_F \left(\frac{1}{2}\rho V^2\right) L",
+            substitution=rf"C_F = \frac{{0.074}}{{({Re_L:.3e})^{{0.2}}}} = {CF:.5f}, \quad D_f = {CF:.5f} \times ({q:.1f}\text{{ Pa}}) \times {L:g}\text{{ m}}",
+            result=f"{CF * q * L:.2f} N/m",
+            explanation="Turbulent skin friction is significantly higher than laminar due to momentum exchange by turbulent eddies near the wall."
+        )
 
     xs = linspace(L * 0.005, L, 300)
     r.plot(**P.chart(

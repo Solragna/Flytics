@@ -122,12 +122,54 @@ def _link_budget(inp):
              ["C/N\u2080 [dB\u00b7Hz]", C_N0],
              ["Data rate [dB\u00b7Hz]", -_db(Rb)],
              ["E_b/N\u2080 [dB]", Eb_N0],
+             ["Thermal noise density [dBW/Hz]", -N0],
+             ["Bandwidth [dB·Hz]", -_db(B)],
+             ["Noise power [dBW]", -N],
+             ["Carrier-to-noise ratio [dB]", SNR],
+             ["Bit rate [dB·Hz]", -_db(Rb)],
+             ["Energy per bit to noise density [dB]", Eb_N0],
              ["Required E_b/N\u2080", -inp["Eb_N0_req"]],
              ["Implementation loss", -inp["L_impl"]],
              ["Margin [dB]", margin]],
             sig=4,
             caption="Each row adds to the running total, which is why link budgets "
                     "are done in decibels.")
+
+    r.step(
+        title="Electromagnetic Wavelength (λ)",
+        formula=r"\lambda = \frac{c}{f}",
+        substitution=rf"\lambda = \frac{{299\,792\,458\text{{ m/s}}}}{{{f:.3e}\text{{ Hz}}}} = {lam*100:.3f}\text{{ cm}}",
+        result=f"{lam*100:.3f} cm ({lam:.4e} m)",
+        explanation=f"RF carrier frequency f = {inp['freq']:g} GHz in free space."
+    )
+    r.step(
+        title="Effective Isotropic Radiated Power (EIRP)",
+        formula=r"\text{EIRP} = P_t + G_t - L_{tx} \quad [\text{dBW}]",
+        substitution=rf"\text{{EIRP}} = {Pt_dbw:.2f}\text{{ dBW}} + {Gt:.2f}\text{{ dBi}} - {inp['L_tx']:g}\text{{ dB}}",
+        result=f"{EIRP:.2f} dBW ({10**(EIRP/10):.1f} W isotropic equivalent)",
+        explanation="Total apparent radiated power beamed toward the receiver relative to an ideal isotropic antenna."
+    )
+    r.step(
+        title="Free Space Path Loss (FSPL)",
+        formula=r"\text{FSPL} = 20 \log_{10}\left(\frac{4\pi d}{\lambda}\right) = 20\log_{10}(d) + 20\log_{10}(f) + 20\log_{10}\left(\frac{4\pi}{c}\right)",
+        substitution=rf"\text{{FSPL}} = 20 \log_{{10}}\left(\frac{{4\pi \times {d:g}\text{{ m}}}}{{{lam:.4e}\text{{ m}}}}\right) = 20\log_{{10}}({4*math.pi*d/lam:.3e})",
+        result=f"{FSPL:.2f} dB",
+        explanation=f"Geometric spreading of spherical wavefront over slant range d = {inp['range']:g} km."
+    )
+    r.step(
+        title="Received Power (Pr)",
+        formula=r"P_r = \text{EIRP} - \text{FSPL} - L_{\text{other}} + G_r - L_{rx}",
+        substitution=rf"P_r = {EIRP:.2f} - {FSPL:.2f} - {L_other:.2f} + {Gr:.2f} - {inp['L_rx']:g}",
+        result=f"{Pr:.2f} dBW ({10**(Pr/10)*1e12:.2f} pW)",
+        explanation="Net power intercepted by receive antenna aperture and delivered to the low noise amplifier (LNA)."
+    )
+    r.step(
+        title="Energy Per Bit to Noise Spectral Density (Eb/N₀) & Margin",
+        formula=r"\frac{E_b}{N_0} = \frac{C}{N_0} - 10\log_{10}(R_b), \quad \text{Margin} = \frac{E_b}{N_0} - \left(\frac{E_b}{N_0}\right)_{\text{req}} - L_{\text{impl}}",
+        substitution=rf"\frac{{E_b}}{{N_0}} = {C_N0:.2f} - {_db(Rb):.2f} = {Eb_N0:.2f}\text{{ dB}}, \quad \text{{Margin}} = {Eb_N0:.2f} - {inp['Eb_N0_req']:g} - {inp['L_impl']:g}",
+        result=f"Eb/N0 = {Eb_N0:.2f} dB, \ Margin = {margin:.2f} dB",
+        explanation=f"Digital link quality for bit rate Rb = {inp['Rb']:g} Mbit/s. Margin > 0 dB indicates reliable demodulation; positive excess is buffer against rain/fade."
+    )
 
     ranges = logspace(max(d / 1000 / 100, 1), d / 1000 * 20, 300)
     r.plot(**P.chart(

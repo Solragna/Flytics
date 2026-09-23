@@ -271,6 +271,42 @@ def _transfer(inp):
                        / (2 * math.pi * math.sqrt(r2 ** 3 / mu))) % 360, "\u00b0",
           note="how far ahead the target must be when the first burn is made")
 
+    r.step(
+        title="Circular Orbital Velocities",
+        formula=r"v_1 = \sqrt{\frac{\mu}{r_1}}, \quad v_2 = \sqrt{\frac{\mu}{r_2}}",
+        substitution=rf"v_1 = \sqrt{{\frac{{{mu:.4e}\text{{ m}}^3/\text{{s}}^2}}{{{r1:.2f}\text{{ m}}}}}} = {v1/1000:.4f}\text{{ km/s}}, \quad v_2 = \sqrt{{\frac{{{mu:.4e}}}{{{r2:.2f}}}}} = {v2/1000:.4f}\text{{ km/s}}",
+        result=f"v_1 = {v1/1000:.3f} km/s, \ v_2 = {v2/1000:.3f} km/s",
+        explanation=f"Keplerian orbital velocities for circular orbits at radii r1 = {r1/1000:g} km and r2 = {r2/1000:g} km about {name}."
+    )
+    r.step(
+        title="Hohmann Transfer Orbit Semi-Major Axis",
+        formula=r"a_t = \frac{r_1 + r_2}{2}",
+        substitution=rf"a_t = \frac{{{r1/1000:g}\text{{ km}} + {r2/1000:g}\text{{ km}}}}{{2}} = {a_t/1000:g}\text{{ km}}",
+        result=f"a_t = {a_t/1000:g} km",
+        explanation="The transfer orbit is an ellipse tangent to the initial orbit at periapsis and tangent to the final orbit at apoapsis."
+    )
+    r.step(
+        title="Transfer Orbit Periapsis and Apoapsis Velocities (Vis-Viva)",
+        formula=r"v_{t,p} = \sqrt{\mu\left(\frac{2}{r_1} - \frac{1}{a_t}\right)}, \quad v_{t,a} = \sqrt{\mu\left(\frac{2}{r_2} - \frac{1}{a_t}\right)}",
+        substitution=rf"v_{{t,p}} = \sqrt{{{mu:.4e}\left(\frac{{2}}{{{r1:.1f}}} - \frac{{1}}{{{a_t:.1f}}}\right)}} = {v_p/1000:.4f}\text{{ km/s}}, \quad v_{{t,a}} = {v_a/1000:.4f}\text{{ km/s}}",
+        result=f"v_{{t,p}} = {v_p/1000:.3f} km/s, \ v_{{t,a}} = {v_a/1000:.3f} km/s",
+        explanation="Velocities along the Hohmann ellipse evaluated from conservation of specific orbital mechanical energy (vis-viva equation)."
+    )
+    r.step(
+        title="Impulsive Velocity Increments (Δv₁ and Δv₂)",
+        formula=r"\Delta v_1 = |v_{t,p} - v_1|, \quad \Delta v_2 = |v_2 - v_{t,a}|, \quad \Delta v_{\text{total}} = \Delta v_1 + \Delta v_2",
+        substitution=rf"\Delta v_1 = |{v_p/1000:.4f} - {v1/1000:.4f}| = {dv1/1000:.4f}\text{{ km/s}}, \quad \Delta v_2 = |{v2/1000:.4f} - {v_a/1000:.4f}| = {dv2/1000:.4f}\text{{ km/s}}",
+        result=f"Δv_total = {dv_hohmann/1000:.3f} km/s (Δv_1 = {dv1/1000:.3f}, Δv_2 = {dv2/1000:.3f})",
+        explanation="Two tangential burns along velocity vector: first injection into transfer ellipse; second circularization into target orbit."
+    )
+    r.step(
+        title="Hohmann Transfer Duration",
+        formula=r"t_{\text{transfer}} = \frac{T_t}{2} = \pi \sqrt{\frac{a_t^3}{\mu}}",
+        substitution=rf"t_{{\text{{transfer}}}} = \pi \sqrt{{\frac{{({a_t:.1f}\text{{ m}})^3}}{{{mu:.4e}}}}} = {t_hohmann:.1f}\text{{ s}}",
+        result=f"{t_hohmann/3600:.2f} hours ({t_hohmann/86400:.3f} days)",
+        explanation="The transfer time is exactly one half of the orbital period of the transfer ellipse."
+    )
+
     # Bi-elliptic
     if inp["bielliptic"]:
         rb = inp["rb"] * 1000
@@ -586,6 +622,45 @@ def _rocket_equation(inp):
                        ("LEO to Mars transfer", 3.6),
                        ("Lunar surface from LEO", 6.0)):
         r.out(label, val, "km/s")
+
+    # Educational Step-by-Step Breakdown for Engineering Students
+    stage_sums = " + ".join([f"({s[1]:g} + {s[2]:g})" for s in stage_data])
+    glow_sub = (rf"m_0 = {payload:g}\text{{ kg}} + {stage_sums} = {m_total:g}\text{{ kg}}, \quad "
+                rf"\lambda = \frac{{{payload:g}\text{{ kg}}}}{{{m_total:g}\text{{ kg}}}} = {payload/m_total*100:.2f}\%")
+    r.step(
+        title="Gross Lift-Off Mass (GLOW) & Vehicle Mass Fractions",
+        formula=r"m_0 = m_{\text{payload}} + \sum_{i=1}^{N} (m_{\text{prop}, i} + m_{\text{struct}, i}), \quad \lambda = \frac{m_{\text{payload}}}{m_0}",
+        substitution=glow_sub,
+        result=rf"m_0 = {m_total:g}\text{{ kg}}, \quad \lambda = {payload/m_total*100:.2f}\%, \quad \text{{Propellant Fraction}} = {sum(s[1] for s in stage_data)/m_total*100:.2f}\%",
+        explanation="Initial launchpad weight. In orbital rockets, propellant typically constitutes 85-92% of the total vehicle mass, structure is 5-10%, and payload is only 1-4%."
+    )
+
+    for i in range(1, n_stages + 1):
+        s_row = [rw for rw in rows if rw[0] == str(i)][0]
+        isp_i, mp_i, ms_i, m0_i, mf_i, r_i, dv_i = s_row[1], s_row[2], s_row[3], s_row[4], s_row[5], s_row[6], s_row[7]
+        m_carried_i = mf_i - ms_i
+        c_eff_i = isp_i * G0
+        ln_r_i = math.log(r_i)
+        r.step(
+            title=f"Stage {i} Delta-v (Tsiolkovsky Rocket Equation)",
+            formula=(r"m_{f, i} = m_{\text{carried}} + m_{\text{struct}}, \quad m_{0, i} = m_{f, i} + m_{\text{prop}}, \quad "
+                     r"R_i = \frac{m_{0, i}}{m_{f, i}}, \quad \Delta v_i = I_{\text{sp}, i} \cdot g_0 \cdot \ln(R_i)"),
+            substitution=(rf"m_{{f, {i}}} = {m_carried_i:g}\text{{ kg}} + {ms_i:g}\text{{ kg}} = {mf_i:g}\text{{ kg}}, \quad "
+                         rf"m_{{0, {i}}} = {mf_i:g}\text{{ kg}} + {mp_i:g}\text{{ kg}} = {m0_i:g}\text{{ kg}}, \quad "
+                         rf"R_{i} = \frac{{{m0_i:g}}}{{{mf_i:g}}} = {r_i:.4f}, \quad "
+                         rf"\Delta v_{i} = ({isp_i:g}\text{{ s}} \cdot 9.80665\text{{ m/s}}^2) \cdot \ln({r_i:.4f}) = {c_eff_i:.1f}\text{{ m/s}} \cdot {ln_r_i:.4f}"),
+            result=rf"\Delta v_{i} = {dv_i*1000:.1f}\text{{ m/s}} \quad ({dv_i:.3f}\text{{ km/s}}), \quad R_{i} = {r_i:.4f}",
+            explanation=(f"Stage {i} burns {mp_i:g} kg of propellant through an engine with effective exhaust velocity "
+                         f"c = I_sp * g_0 = {c_eff_i:.1f} m/s. The logarithmic mass ratio ln({r_i:.3f}) = {ln_r_i:.3f} determines Delta v.")
+        )
+
+    r.step(
+        title="Total Mission Velocity & Multistage Staging Benefit",
+        formula=r"\Delta v_{\text{total}} = \sum_{i=1}^{N} \Delta v_i",
+        substitution=r"\Delta v_{\text{total}} = " + " + ".join([f"{rw[7]:.3f}" for rw in rows]) + f" = {total_dv/1000:.3f}" + r"\text{ km/s}",
+        result=rf"\Delta v_{{\text{{total}}}} = {total_dv/1000:.3f}\text{{ km/s}} \quad ({total_dv:.1f}\text{{ m/s}})",
+        explanation="Staging discards empty structural dead-weight as soon as a stage burns out. If this entire vehicle were attempted with a single stage, the same structural mass would reduce total Delta v drastically due to the exponential tyranny of the rocket equation."
+    )
 
     isps = linspace(200, 480, 200)
     mr = m_total / (payload + sum(s[2] for s in stage_data))

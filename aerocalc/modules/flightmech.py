@@ -140,6 +140,35 @@ def _level_flight(inp):
             r.note("The lift coefficient needed exceeds C_Lmax — the aircraft "
                    "cannot sustain level flight this slowly.")
 
+    r.step(
+        title="Level Flight Equilibrium & Stall Speed",
+        formula=r"L = W, \quad V_{\text{stall}} = \sqrt{\frac{2 W}{\rho S C_{L,\max}}}",
+        substitution=rf"V_{{\text{{stall}}}} = \sqrt{{\frac{{2 \times {W:g}\text{{ N}}}}{{{rho:.4f}\text{{ kg/m}}^3 \times {S:g}\text{{ m}}^2 \times {CLmax:g}}}}}",
+        result=f"{V_stall:.2f} m/s ({V_stall/KT:.1f} kt)",
+        explanation="In unaccelerated level flight, lift must equal aircraft weight. The minimum possible speed occurs when the wing operates at CLmax."
+    )
+    r.step(
+        title="Induced Drag Factor & Minimum Drag Airspeed",
+        formula=r"k = \frac{1}{\pi \cdot AR \cdot e}, \quad C_{L,md} = \sqrt{\frac{C_{D0}}{k}}, \quad V_{md} = \sqrt{\frac{2 W}{\rho S C_{L,md}}}",
+        substitution=rf"k = \frac{{1}}{{\pi \times {AR:g} \times {e:g}}} = {k:.5f}, \quad C_{{L,md}} = \sqrt{{\frac{{{CD0:g}}}{{{k:.5f}}}}} = {CL_md:.4f}, \quad V_{{md}} = \sqrt{{\frac{{2 \times {W:g}}}{{{rho:.4f} \times {S:g} \times {CL_md:.4f}}}}}",
+        result=f"V_md = {V_md:.2f} m/s ({V_md/KT:.1f} kt)",
+        explanation="The speed where parasite drag equals induced drag. Corresponds to maximum L/D, minimum thrust required, and best glide range."
+    )
+    r.step(
+        title="Minimum Thrust Required (Minimum Drag)",
+        formula=r"\left(\frac{L}{D}\right)_{\max} = \frac{1}{2\sqrt{C_{D0} \cdot k}}, \quad T_{R,\min} = D_{\min} = \frac{W}{(L/D)_{\max}}",
+        substitution=rf"\left(\frac{{L}}{{D}}\right)_{{\max}} = \frac{{1}}{{2\sqrt{{{CD0:g} \times {k:.5f}}}}} = {LD_max:.2f}, \quad T_{{R,\min}} = \frac{{{W:g}\text{{ N}}}}{{{LD_max:.2f}}}",
+        result=f"T_R,min = {D_min:.1f} N, \ (L/D)_max = {LD_max:.2f}",
+        explanation="The lowest thrust needed to maintain steady level flight at any speed at this altitude."
+    )
+    r.step(
+        title="Minimum Power Airspeed & Minimum Power Required",
+        formula=r"V_{mp} = \frac{V_{md}}{3^{1/4}} = \frac{V_{md}}{1.316}, \quad P_{R,\min} = D(V_{mp}) \cdot V_{mp}",
+        substitution=rf"V_{{mp}} = \frac{{{V_md:.2f}\text{{ m/s}}}}{{1.316}} = {V_mp:.2f}\text{{ m/s}}, \quad P_{{R,\min}} = {power_req(V_mp)/1000:.2f}\text{{ kW}}",
+        result=f"V_mp = {V_mp:.2f} m/s ({V_mp/KT:.1f} kt), \ P_R,min = {power_req(V_mp)/1000:.2f} kW",
+        explanation="Speed for minimum fuel consumption per hour in propeller aircraft (maximum loiter endurance)."
+    )
+
     series = [{"x": vs, "y": [t / 1000 for t in Tr], "label": "thrust required"}]
     if jet:
         series.append({"x": vs, "y": [Ta / 1000] * len(vs), "label": "thrust available",

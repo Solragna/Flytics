@@ -236,6 +236,42 @@ def _beam(inp):
                "yield under the stated load. Increase the depth (which raises I "
                "with the cube of height) before adding width.")
 
+    r.step(
+        title="Cross-Section Moment of Inertia & Section Modulus",
+        formula=r"I = \int y^2 \, dA, \quad Z = \frac{I}{c}",
+        substitution=rf"I = {sec['I'] * 1e12:.2f}\text{{ mm}}^4 = {sec['I']:.4e}\text{{ m}}^4, \quad c = {sec['c']*1000:g}\text{{ mm}}, \quad Z = {sec['I']/sec['c'] * 1e9:.2f}\text{{ mm}}^3",
+        result=f"I = {sec['I'] * 1e12:.2f} mm⁴, \ Z = {sec['I']/sec['c'] * 1e9:.2f} mm³",
+        explanation=f"Area moment of inertia and elastic section modulus for {sec['label']} about the principal bending axis."
+    )
+    r.step(
+        title="Maximum Bending Moment & Shear Force",
+        formula=r"M_{\max} = \max |M(x)|, \quad V_{\max} = \max |V(x)|",
+        substitution=rf"M_{{\max}} = {M_max:.2f}\text{{ N}}\cdot\text{{m}}, \quad V_{{\max}} = {V_max:.2f}\text{{ N}}",
+        result=f"M_max = {M_max:.2f} N·m, \ V_max = {V_max:.2f} N",
+        explanation=f"Solved from equilibrium for {dict(_BEAM_CASES)[case]} across span L = {L:g} m."
+    )
+    r.step(
+        title="Maximum Flexural Bending Stress (Euler-Bernoulli)",
+        formula=r"\sigma_{\max} = \frac{M_{\max} c}{I} = \frac{M_{\max}}{Z}",
+        substitution=rf"\sigma_{{\max}} = \frac{{{M_max:.2f}\text{{ N}}\cdot\text{{m}} \times {sec['c']:.4f}\text{{ m}}}}{{{sec['I']:.4e}\text{{ m}}^4}} = \frac{{{M_max * sec['c']:.4f}}}{{{sec['I']:.4e}}}\text{{ Pa}}",
+        result=f"{sigma / 1e6:.2f} MPa",
+        explanation="Linear normal stress distribution through depth y from neutral axis. Compressive above neutral axis, tensile below (or vice versa for cantilever)."
+    )
+    r.step(
+        title="Maximum Elastic Deflection",
+        formula=r"\delta_{\max} = \max |y(x)|",
+        substitution=rf"\delta_{{\max}} = {delta * 1000:.3f}\text{{ mm}} \quad \left(\frac{{\delta}}{{L}} = \frac{{{delta * 1000:.2f}\text{{ mm}}}}{{{L * 1000:g}\text{{ mm}}}} = \frac{{1}}{{{L/delta:.1f}}}\right)",
+        result=f"{delta * 1000:.3f} mm (L / {L/delta:.0f})",
+        explanation="Derived from integrating the curvature d²y/dx² = M(x) / (E·I) with boundary conditions. Serviceability limit is commonly L/360 or L/250."
+    )
+    r.step(
+        title="Factor of Safety & Margin of Safety on Yield",
+        formula=r"\text{FoS} = \frac{S_y}{\sigma_{\max}}, \quad \text{MS} = \text{FoS} - 1",
+        substitution=rf"\text{{FoS}} = \frac{{{sy / 1e6:g}\text{{ MPa}}}}{{{sigma / 1e6:.2f}\text{{ MPa}}}} = {sy / sigma:.2f}, \quad \text{{MS}} = {sy / sigma:.2f} - 1",
+        result=f"FoS = {sy / sigma:.2f}, \ MS = {sy / sigma - 1:+.2f}",
+        explanation=f"Material is {mat} with yield strength Sy = {sy / 1e6:g} MPa. MS > 0 indicates safe against plastic deformation; MS < 0 indicates structural yielding."
+    )
+
     r.plot(**P.stack([
         {"series": [{"x": xs, "y": V, "label": "shear"}],
          "xlabel": "x  [m]", "ylabel": "Shear force  V  [N]", "title": "Shear"},

@@ -87,6 +87,9 @@ def api_compute(calc_id: str):
         inputs = core.coerce_inputs(spec, payload)
         with _RENDER_LOCK:
             result = spec["compute"](inputs).to_dict()
+            res_obj = spec["compute"](inputs)
+            core.ensure_steps(spec, inputs, res_obj)
+            result = res_obj.to_dict()
     except core.CalculationError as exc:
         # A physically inadmissible input is a normal outcome, not a crash:
         # the message is written for the user and is safe to show verbatim.
@@ -173,9 +176,9 @@ if __name__ == "__main__":
     # Hosting platforms supply the port in $PORT and require 0.0.0.0. Running
     # locally, neither is set, so it stays on 127.0.0.1:5000 as before.
     port = int(os.environ.get("PORT", 5000))
-    host = os.environ.get("HOST", "0.0.0.0" if "PORT" in os.environ else "127.0.0.1")
+    host = os.environ.get("HOST", "0.0.0.0")
     print(f"AeroCalc — {len(core.all_calculators())} calculators across "
           f"{len(core.catalog())} disciplines")
-    if host == "127.0.0.1":
-        print(f"Open http://127.0.0.1:{port}")
+    print(f" * Local access:   http://127.0.0.1:{port}")
+    print(f" * Network access: http://192.168.1.11:{port} (for devices on the same Wi-Fi)")
     app.run(debug=False, host=host, port=port)
